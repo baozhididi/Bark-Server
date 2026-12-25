@@ -1,0 +1,187 @@
+#!/bin/bash
+set -u
+
+VAR_DIR="${TRIM_PKGVAR}"
+BARK_BIN="${TRIM_APPDEST}/bin/bark-server"
+PANEL_DIR="${TRIM_APPDEST}/panel"
+
+BARK_LOG="${VAR_DIR}/bark.log"
+PANEL_LOG="${VAR_DIR}/panel.log"
+BARK_PID="${VAR_DIR}/bark.pid"
+PANEL_PID="${VAR_DIR}/panel.pid"
+DB_PATH="${VAR_DIR}/bark.db"
+PUBLIC_DOMAIN="${wizard_public_domain:-}"
+PUBLIC_DOMAIN_SET="${wizard_public_domain+x}"
+PUBLIC_CONF="${VAR_DIR}/public_domain.conf"
+SETTINGS_JSON="${VAR_DIR}/settings.json"
+
+BARK_PORT="${wizard_bark_port:-}"
+PANEL_PORT="${wizard_panel_port:-}"
+PORTS_CONF="${VAR_DIR}/ports.conf"
+
+load_ports() {
+    if [ -z "$BARK_PORT" ] || [ -z "$PANEL_PORT" ]; then
+        if [ -r "$PORTS_CONF" ]; then
+                . "$PORTS_CONF"
+            BARK_PORT="${BARK_PORT:-${SAVED_BARK_PORT:-28080}}"
+            PANEL_PORT="${PANEL_PORT:-${SAVED_PANEL_PORT:-28081}}"
+        fi
+    fi
+    BARK_PORT="${BARK_PORT:-28080}"
+    PANEL_PORT="${PANEL_PORT:-28081}"
+    case "$BARK_PORT" in ''|*[!0-9]*) BARK_PORT=28080;; esac
+    case "$PANEL_PORT" in ''|*[!0-9]*) PANEL_PORT=28081;; esac
+}
+
+save_ports() {
+    printf 'SAVED_BARK_PORT=%s\nSAVED_PANEL_PORT=%s\n' "$BARK_PORT" "$PANEL_PORT" > "$PORTS_CONF" 2>/dev/null || true
+}
+
+load_public_domain() {
+    if [ -z "$PUBLIC_DOMAIN_SET" ] && [ -r "$PUBLIC_CONF" ]; then
+        . "$PUBLIC_CONF"
+        PUBLIC_DOMAIN="${SAVED_PUBLIC_DOMAIN:-}"
+    fi
+}
+
+save_public_domain() {
+    printf 'SAVED_PUBLIC_DOMAIN=%s\n' "$PUBLIC_DOMAIN" > "$PUBLIC_CONF" 2>/dev/null || true
+    local url="$PUBLIC_DOMAIN"
+    case "$url" in
+        "") ;;
+        http://*|https://*) ;;
+        *) url="https://${url}" ;;
+    esac
+    printf '{"public_url": "%s"}\n' "$url" > "$SETTINGS_JSON" 2>/dev/null || true
+}
+
+find_python() {
+    for p in "${BARK_PYTHON:-}" /var/apps/python312/target/bin/python3 \
+             /var/apps/python311/target/bin/python3 /usr/bin/python3; do
+        [ -n "$p" ] && [ -x "$p" ] && { echo "$p"; return 0; }
+    done
+    return 1
+}
+
+fail() {
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && echo "$1" >> "${TRIM_TEMP_LOGFILE}" 2>/dev/null
+    echo "$(date '+%F %T') - $1" >> "${VAR_DIR}/info.log"
+    exit 1
+}
+
+pid_of() {  # pid_of <pidfile>
+    [ -r "$1" ] || return 1
+    local p
+    p=$(head -n 1 "$1" 2>/dev/null | tr -d '[:space:]')
+    [ -n "$p" ] || return 1
+    kill -0 "$p" 2>/dev/null && echo "$p"
+}
+
+start_bark() {
+    if pid_of "$BARK_PID" >/dev/null; then return 0; fi
+    [ -x "$BARK_BIN" ] || fail "bark-server 二进制不存在或不可执行：$BARK_BIN"
+    echo "$(date '+%F %T') - starting bark-server on 0.0.0.0:${BARK_PORT}" >> "$BARK_LOG"
+    "$BARK_BIN" \
+        --addr "0.0.0.0:${BARK_PORT}" \
+        --data "$VAR_DIR" \
+        >> "$BARK_LOG" 2>&1 &
+    echo "$!" > "$BARK_PID"
+
+    local i
+    for i in $(seq 1 20); do
+        sleep 0.5
+        if ! kill -0 "$(cat "$BARK_PID" 2>/dev/null)" 2>/dev/null; then
+            fail "bark-server 启动后立即退出，请查看 ${BARK_LOG}"
+        fi
+        if curl -fsS --max-time 2 "http://127.0.0.1:${BARK_PORT}/ping" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    fail "bark-server 在 10 秒内未响应 127.0.0.1:${BARK_PORT}，请查看 ${BARK_LOG}"
+}
+
+start_panel() {
+    if pid_of "$PANEL_PID" >/dev/null; then return 0; fi
+    local py
+    py=$(find_python) || fail "找不到可用的 python3（需要 3.8+）"
+    [ -f "${PANEL_DIR}/server.py" ] || fail "面板脚本缺失：${PANEL_DIR}/server.py"
+
+    BARK_PANEL_BIND=0.0.0.0 \
+    BARK_PANEL_PORT="$PANEL_PORT" \
+    BARK_BASE="http://127.0.0.1:${BARK_PORT}" \
+    BARK_PORT="$BARK_PORT" \
+    BARK_BIN="$BARK_BIN" \
+    BARK_DATA_DIR="$VAR_DIR" \
+    BARK_PANEL_SOCKET="${TRIM_APPDEST}/app.sock" \
+    BARK_GATEWAY_PREFIX="/app/com-bark-server" \
+    APP_VERSION="${TRIM_APPVER:-}" \
+    BARK_DB_PATH="$DB_PATH" \
+    BARK_PID_FILE="$BARK_PID" \
+    BARK_LOG_FILE="$BARK_LOG" \
+    PYTHONUNBUFFERED=1 \
+    nohup "$py" "${PANEL_DIR}/server.py" >> "$PANEL_LOG" 2>&1 &
+    echo "$!" > "$PANEL_PID"
+
+    local i
+    for i in $(seq 1 20); do
+        sleep 0.5
+        if ! kill -0 "$(cat "$PANEL_PID" 2>/dev/null)" 2>/dev/null; then
+            fail "管理面板启动后立即退出，请查看 ${PANEL_LOG}"
+        fi
+        if curl -fsS --max-time 2 "http://127.0.0.1:${PANEL_PORT}/logo.png" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    fail "管理面板在 10 秒内未响应 127.0.0.1:${PANEL_PORT}，请查看 ${PANEL_LOG}"
+}
+
+stop_pid() {  # stop_pid <pidfile> <name>
+    local pf="$1" name="$2" pid i
+    pid=$(pid_of "$pf") || { rm -f "$pf"; return 0; }
+    kill -TERM "$pid" 2>/dev/null
+    for i in $(seq 1 10); do
+        kill -0 "$pid" 2>/dev/null || { rm -f "$pf"; return 0; }
+        sleep 1
+    done
+    kill -KILL "$pid" 2>/dev/null
+    sleep 0.5
+    rm -f "$pf"
+    echo "$(date '+%F %T') - ${name} 强制结束" >> "${VAR_DIR}/info.log"
+}
+
+do_start() {
+    mkdir -p "$VAR_DIR"
+    load_ports
+    save_ports
+    load_public_domain
+    save_public_domain
+    start_bark
+    start_panel
+    echo "$(date '+%F %T') - started (bark=${BARK_PORT}, panel=${PANEL_PORT})" >> "${VAR_DIR}/info.log"
+    return 0
+}
+
+do_stop() {
+    stop_pid "$PANEL_PID" panel
+    stop_pid "$BARK_PID" bark-server
+    echo "$(date '+%F %T') - stopped" >> "${VAR_DIR}/info.log"
+    return 0
+}
+
+case "${1:-}" in
+    start)
+        do_start
+        ;;
+    stop)
+        do_stop
+        ;;
+    status)
+        if pid_of "$BARK_PID" >/dev/null && pid_of "$PANEL_PID" >/dev/null; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        exit 1
+        ;;
+esac

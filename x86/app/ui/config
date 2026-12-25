@@ -1,0 +1,14 @@
+{
+    ".url": {
+        "com.bark.server.main": {
+            "title": "Bark Server",
+            "icon": "images/icon_{0}.png",
+            "type": "iframe",
+            "protocol": "",
+            "gatewayPrefix": "/app/com-bark-server",
+            "gatewaySocket": "app.sock",
+            "url": "/app/com-bark-server",
+            "allUsers": false
+        }
+    }
+}

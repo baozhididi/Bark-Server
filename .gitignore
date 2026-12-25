@@ -1,0 +1,11 @@
+*.fpk
+__pycache__/
+*.pyc
+*.log
+bark.db
+settings.json
+public_domain.conf
+ports.conf
+aliases.json
+promo_seen
+.private-patterns
