@@ -13,6 +13,10 @@
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
+<p align="center">
+  <b>简体中文</b> · <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a>
+</p>
+
 ## 这是什么
 
 [Bark](https://github.com/Finb/Bark) 是一个 iOS 推送通知工具：手机装上 Bark App，把服务器地址和密钥填进去，之后任何脚本都能用一条 HTTP 请求把通知推到你的 iPhone。
@@ -80,7 +84,10 @@ fnOS 应用 Bark Server
 ├── preflight.sh            # 构建前自检脚本
 ├── assets/                 # README 用图
 ├── CHANGELOG.md
-└── README.md
+├── README.md              # 简体中文
+├── README.en.md           # English
+├── README.zh-TW.md        # 繁體中文
+└── README.ja.md           # 日本語
 ```
 
 单个架构目录（`x86/` 或 `arm/`）：
