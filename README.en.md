@@ -107,9 +107,9 @@ x86/
 
 **App Center**: once listed, search for “Bark Server” and install.
 
-**Manual install**:
+**Manual install**: download the `.fpk` for your architecture from [Releases](https://github.com/baozhididi/Bark-Server/releases) first.
 
-1. fnOS App Center → manual install, pick the `.fpk` for your architecture
+1. fnOS App Center → manual install, pick the downloaded `.fpk`
 2. Fill in ports in the wizard (default `28080` push / `28081` panel) and an optional public domain
 3. Open the panel, tap the QR button in the header, scan with the Bark app
 

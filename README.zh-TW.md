@@ -107,9 +107,9 @@ x86/
 
 **應用中心**：上架後直接搜尋「Bark Server」安裝。
 
-**手動安裝**：
+**手動安裝**：先從 [Releases](https://github.com/baozhididi/Bark-Server/releases) 下載對應架構的 `.fpk`。
 
-1. 在 fnOS 應用中心 → 手動安裝，選擇對應架構的 `.fpk`
+1. 在 fnOS 應用中心 → 手動安裝，選擇下載好的 `.fpk`
 2. 精靈填埠號（預設 `28080` 推送 / `28081` 面板）與可選的公網網域
 3. 裝完開啟面板，點頂部 QR Code，用 Bark App 掃碼
 

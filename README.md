@@ -109,9 +109,9 @@ x86/
 
 **应用中心**：上架后直接搜索「Bark Server」安装。
 
-**手动安装**：
+**手动安装**：先从 [Releases](https://github.com/baozhididi/Bark-Server/releases) 下载对应架构的 `.fpk`。
 
-1. 在 fnOS 应用中心 → 手动安装，选择对应架构的 `.fpk`
+1. 在 fnOS 应用中心 → 手动安装，选择下载好的 `.fpk`
 2. 向导填端口（默认 `28080` 推送 / `28081` 面板）和可选的公网域名
 3. 装完打开面板，点顶部二维码，用 Bark App 扫码
 
