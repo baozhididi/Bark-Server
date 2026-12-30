@@ -18,6 +18,28 @@ sys.path.insert(0, BASE_DIR)
 from bbolt_read import devices as read_devices
 
 
+def norm_url(u):
+    u = str(u or "").strip().rstrip("/")
+    if not u:
+        return ""
+    if not re.match(r"^https?://", u):
+        u = "https://" + u
+    return u
+
+
+def parse_urls(raw):
+    if isinstance(raw, (list, tuple)):
+        items = raw
+    else:
+        items = re.split(r"[,，;；\s]+", str(raw or ""))
+    out = []
+    for it in items:
+        u = norm_url(it)
+        if u and u not in out:
+            out.append(u)
+    return out
+
+
 def _conf():
     conf = {
         "bind": "0.0.0.0",
@@ -30,12 +52,14 @@ def _conf():
         "aliases_file": "",
         "settings_file": "",
         "public_url": "",
+        "public_urls": [],
         "bark_port": "28080",
         "bark_bin": "",
         "data_dir": "",
         "app_version": "",
         "socket": "",
         "prefix": "",
+        "ipv6": False,
     }
     try:
         with open(os.path.join(BASE_DIR, "config.json"), encoding="utf-8") as f:
@@ -49,10 +73,11 @@ def _conf():
                      ("public_url", "BARK_PUBLIC_URL"), ("bark_port", "BARK_PORT"),
                      ("bark_bin", "BARK_BIN"), ("data_dir", "BARK_DATA_DIR"),
                      ("app_version", "APP_VERSION"), ("socket", "BARK_PANEL_SOCKET"),
-                     ("prefix", "BARK_GATEWAY_PREFIX")):
+                     ("prefix", "BARK_GATEWAY_PREFIX"), ("ipv6", "BARK_IPV6_LISTEN")):
         if os.environ.get(env):
             conf[key] = os.environ[env]
     conf["port"] = int(conf["port"])
+    conf["ipv6"] = str(conf.get("ipv6", "")).strip().lower() in ("1", "true", "on", "yes", "enable", "enabled")
     if not conf.get("data_dir"):
         conf["data_dir"] = os.path.dirname(conf["db_path"])
     if not conf.get("bark_bin"):
@@ -61,17 +86,26 @@ def _conf():
         conf["aliases_file"] = os.path.join(os.path.dirname(conf["db_path"]), "aliases.json")
     if not conf.get("settings_file"):
         conf["settings_file"] = os.path.join(os.path.dirname(conf["db_path"]), "settings.json")
+    urls = []
     try:
         with open(conf["settings_file"], encoding="utf-8") as f:
             st = json.load(f)
-        if isinstance(st, dict) and st.get("public_url"):
-            conf["public_url"] = str(st["public_url"])
+        if isinstance(st, dict):
+            raw = st.get("public_urls")
+            if raw in (None, "", []):
+                raw = st.get("public_url")
+            urls = parse_urls(raw)
     except (OSError, ValueError):
         pass
+    if not urls and conf.get("public_url"):
+        urls = parse_urls(conf["public_url"])
+    conf["public_urls"] = urls
+    conf["public_url"] = urls[0] if urls else ""
     return conf
 
 
 CONF = _conf()
+PROMO_FILE = os.path.join(CONF["data_dir"], "promo_seen")
 def _pid_alive(pid):
     try:
         os.kill(int(pid), 0)
@@ -238,8 +272,9 @@ def _stop_bark():
 
 def _start_bark():
     log = open(CONF["log_file"], "a", encoding="utf-8")
+    host = "[::]" if CONF.get("ipv6") else "0.0.0.0"
     proc = subprocess.Popen(
-        [CONF["bark_bin"], "--addr", "0.0.0.0:" + str(CONF["bark_port"]), "--data", CONF["data_dir"]],
+        [CONF["bark_bin"], "--addr", host + ":" + str(CONF["bark_port"]), "--data", CONF["data_dir"]],
         stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
     try:
         with open(CONF["pid_file"], "w", encoding="utf-8") as f:
@@ -359,12 +394,22 @@ class Handler(BaseHTTPRequestHandler):
         u = u._replace(path=self._path())
         q = parse_qs(u.query)
         if u.path == "/":
+            if not self._authed():
+                return self._file("login.html")
             return self._file("index.html")
+        if u.path == "/settings":
+            if not self._authed():
+                return self._file("login.html")
+            return self._file("settings.html")
         if u.path == "/login":
             return self._file("login.html")
         if u.path == "/qrcode.min.js":
             with open(os.path.join(BASE_DIR, "qrcode.min.js"), "rb") as f:
                 return self._send(200, f.read(), "application/javascript; charset=utf-8",
+                                  headers={"Cache-Control": "public, max-age=604800"})
+        if u.path == "/isicon.png":
+            with open(os.path.join(BASE_DIR, "isicon.png"), "rb") as f:
+                return self._send(200, f.read(), "image/png",
                                   headers={"Cache-Control": "public, max-age=604800"})
         if u.path in ("/logo.png", "/favicon.ico", "/apple-touch-icon.png"):
             with open(os.path.join(BASE_DIR, "logo.png"), "rb") as f:
@@ -379,10 +424,13 @@ class Handler(BaseHTTPRequestHandler):
                                         "info": server_info(), "db": db_stat(),
                                         "devices": len(devs), "db_error": err,
                                         "public_url": CONF.get("public_url") or "",
+                                        "public_urls": CONF.get("public_urls") or [],
                                         "lan_ip": lan_ip(),
                                         "bark_port": CONF.get("bark_port") or "28080",
+                                        "ipv6_listen": bool(CONF.get("ipv6")),
                                         "app_version": CONF.get("app_version") or "",
                                         "bark_base": CONF.get("bark_base") or "",
+                                        "promo": not os.path.exists(PROMO_FILE),
                                         "now": int(time.time())})
             if u.path == "/api/devices":
                 devs, err = device_list()
@@ -409,17 +457,28 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/"):
             if not self._authed():
                 return self._send(401, {"error": "unauthorized"})
-            if u.path == "/api/settings":
-                url = str(body.get("public_url") or "").strip().rstrip("/")
-                if url and not re.match(r"^https?://", url):
-                    return self._send(400, {"error": "地址需要以 http:// 或 https:// 开头"})
+            if u.path == "/api/promo_seen":
                 try:
-                    with open(CONF["settings_file"], "w", encoding="utf-8") as f:
-                        json.dump({"public_url": url}, f, ensure_ascii=False)
+                    with open(PROMO_FILE, "w", encoding="utf-8") as f:
+                        f.write("1")
                 except OSError:
                     return self._send(500, {"error": "保存失败"})
-                CONF["public_url"] = url
-                return self._send(200, {"ok": True, "public_url": url})
+                return self._send(200, {"ok": True})
+            if u.path == "/api/settings":
+                raw = body.get("public_urls")
+                if raw is None:
+                    raw = body.get("public_url")
+                urls = parse_urls(raw)
+                try:
+                    with open(CONF["settings_file"], "w", encoding="utf-8") as f:
+                        json.dump({"public_url": urls[0] if urls else "", "public_urls": urls},
+                                  f, ensure_ascii=False)
+                except OSError:
+                    return self._send(500, {"error": "保存失败"})
+                CONF["public_urls"] = urls
+                CONF["public_url"] = urls[0] if urls else ""
+                return self._send(200, {"ok": True, "public_url": CONF["public_url"],
+                                        "public_urls": urls})
             if u.path == "/api/clear_deleted":
                 try:
                     removed = clear_deleted_devices()

@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/fnOS-App-0ea5e9?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/platform-x86__64%20%7C%20ARM64-22c55e?style=flat-square" alt="platform">
-  <img src="https://img.shields.io/badge/version-1.0.1-34d399?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.2-34d399?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
@@ -25,7 +25,7 @@
 
 - **原生行程**：bark-server 直接跑在 NAS 上，沒有 Docker 層，開機隨應用自動啟動
 - **內建面板**：裝置、金鑰、推送、日誌都在網頁裡點，不用 SSH 改設定
-- **精靈安裝**：安裝時填埠號、可選公網網域，裝完就能掃碼連手機
+- **精靈安裝**：安裝時填埠號、設定管理面板密碼、可選公網網域，裝完就能掃碼連手機
 
 ## 功能特色
 
@@ -53,7 +53,8 @@
 - 首次進入推薦搭配 Image Server（推送圖庫），關閉後收進頂欄圖示，可隨時點開
 - 日間 / 夜間 / 自動 三態主題
 - 行動裝置自適應
-- 安裝精靈：埠號 + 可選 Cloudflare Tunnel 網域（留空走區網位址）
+- 安裝精靈：埠號 + 管理面板密碼 + 可選 Cloudflare Tunnel 網域（留空走區網位址）+ IPv6 監聽開關（預設關閉）
+- 管理面板登入保護：面板頁面與介面都需要先輸入密碼；密碼保存在應用資料目錄
 
 ## 架構
 
@@ -110,7 +111,7 @@ x86/
 **手動安裝**：先從 [Releases](https://github.com/baozhididi/Bark-Server/releases) 下載對應架構的 `.fpk`。
 
 1. 在 fnOS 應用中心 → 手動安裝，選擇下載好的 `.fpk`
-2. 精靈填埠號（預設 `28080` 推送 / `28081` 面板）與可選的公網網域
+2. 精靈填埠號（預設 `28080` 推送 / `28081` 面板）、設定管理面板密碼、填寫可選的公網網域；需要時開啟 IPv6 監聽（預設關閉）
 3. 裝完開啟面板，點頂部 QR Code，用 Bark App 掃碼
 
 ## 設定
@@ -119,9 +120,11 @@ x86/
 | --- | --- | --- |
 | Bark 推送埠號 | 28080 | 手機 App 與推送請求存取的埠號 |
 | 管理面板埠號 | 28081 | 瀏覽器開啟面板的埠號 |
+| 管理面板密碼 | 安裝時設定 | 登入面板與呼叫管理介面都需要密碼 |
 | 公網網域 | 空 | 用於產生掃碼位址；多個用英文逗號隔開；留空用區網位址 |
+| IPv6 監聽 | 關閉 | 關閉時推送服務只監聽 IPv4；開啟後同時監聽 IPv6 |
 
-改埠號：在 fnOS 應用設定裡重新走一遍精靈（`wizard/config`）。
+改埠號 / 密碼 / IPv6 監聽：在 fnOS 應用設定裡重新走一遍精靈（`wizard/config`），密碼留空保持目前密碼。
 改網域：同上，或在面板 QR Code 視窗裡直接改。
 
 ## 開發與建置
@@ -139,7 +142,7 @@ cd /tmp/bark-build && fnpack build
 # 4. 移除舊版 → 安裝新版 → 開啟面板驗證
 ```
 
-`preflight.sh` 檢查：`__pycache__` / `.pyc`、執行資料（`bark.db`、`settings.json`、`public_domain.conf`、日誌等）、殘留註解，以及個人資訊詞表（詞表放在倉庫外的 `.private-patterns`，用 `BARK_PATTERNS_FILE` 指定，不進倉庫）。
+`preflight.sh` 檢查：`__pycache__` / `.pyc`、執行資料（`bark.db`、`settings.json`、`public_domain.conf`、日誌等）、殘留註解，以及 IP / 信箱 / token 類敏感字串。
 
 ## 執行期資料
 
@@ -154,8 +157,8 @@ cd /tmp/bark-build && fnpack build
 | `ports.conf` | 儲存的埠號 |
 | `aliases.json` | 裝置別名 |
 | `promo_seen` | 推薦視窗是否看過 |
-
-原始碼與倉庫裡不會包含這些資料。
+| `panel_password.conf` | 管理面板密碼（權限 600） |
+| `ipv6.conf` | 保存的 IPv6 監聽開關 |
 
 ## 更新日誌
 

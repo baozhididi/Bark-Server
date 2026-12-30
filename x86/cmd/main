@@ -18,6 +18,10 @@ SETTINGS_JSON="${VAR_DIR}/settings.json"
 BARK_PORT="${wizard_bark_port:-}"
 PANEL_PORT="${wizard_panel_port:-}"
 PORTS_CONF="${VAR_DIR}/ports.conf"
+PANEL_PASSWORD="${wizard_panel_password:-}"
+PANEL_PASSWORD_CONF="${VAR_DIR}/panel_password.conf"
+IPV6_LISTEN="${wizard_ipv6_listen:-}"
+IPV6_CONF="${VAR_DIR}/ipv6.conf"
 
 load_ports() {
     if [ -z "$BARK_PORT" ] || [ -z "$PANEL_PORT" ]; then
@@ -38,7 +42,7 @@ save_ports() {
 }
 
 load_public_domain() {
-    if [ -z "$PUBLIC_DOMAIN_SET" ] && [ -r "$PUBLIC_CONF" ]; then
+    if [ -z "$PUBLIC_DOMAIN" ] && [ -r "$PUBLIC_CONF" ]; then
         . "$PUBLIC_CONF"
         PUBLIC_DOMAIN="${SAVED_PUBLIC_DOMAIN:-}"
     fi
@@ -46,13 +50,55 @@ load_public_domain() {
 
 save_public_domain() {
     printf 'SAVED_PUBLIC_DOMAIN=%s\n' "$PUBLIC_DOMAIN" > "$PUBLIC_CONF" 2>/dev/null || true
-    local url="$PUBLIC_DOMAIN"
-    case "$url" in
-        "") ;;
-        http://*|https://*) ;;
-        *) url="https://${url}" ;;
+    printf '%s\n' "$PUBLIC_DOMAIN" | awk -F'[,，;；]' '
+    {
+        n = 0; first = ""
+        for (i = 1; i <= NF; i++) {
+            d = $i; gsub(/[ \t\r\n]/, "", d)
+            if (d == "") continue
+            if (d !~ /^https?:\/\//) d = "https://" d
+            dup = 0
+            for (j = 1; j <= n; j++) if (a[j] == d) dup = 1
+            if (dup) continue
+            a[++n] = d
+            if (first == "") first = d
+        }
+        if (n == 0) { print "{\"public_url\": \"\", \"public_urls\": []}"; exit }
+        s = ""
+        for (i = 1; i <= n; i++) s = s (i > 1 ? ", " : "") "\"" a[i] "\""
+        printf "{\"public_url\": \"%s\", \"public_urls\": [%s]}\n", first, s
+    }' > "$SETTINGS_JSON" 2>/dev/null || true
+}
+
+load_ipv6() {
+    if [ -z "${IPV6_LISTEN:-}" ] && [ -r "$IPV6_CONF" ]; then
+        . "$IPV6_CONF"
+        IPV6_LISTEN="${SAVED_IPV6_LISTEN:-0}"
+    fi
+    case "${IPV6_LISTEN:-}" in
+        1|true|TRUE|on|ON|yes|YES|enable|enabled|开启) IPV6_LISTEN=1 ;;
+        *) IPV6_LISTEN=0 ;;
     esac
-    printf '{"public_url": "%s"}\n' "$url" > "$SETTINGS_JSON" 2>/dev/null || true
+}
+
+save_ipv6() {
+    printf 'SAVED_IPV6_LISTEN=%s\n' "$IPV6_LISTEN" > "$IPV6_CONF" 2>/dev/null || true
+}
+
+load_panel_password() {
+    if [ -z "${PANEL_PASSWORD:-}" ] && [ -r "$PANEL_PASSWORD_CONF" ]; then
+        PANEL_PASSWORD=$(cat "$PANEL_PASSWORD_CONF" 2>/dev/null)
+    fi
+    if [ -z "${PANEL_PASSWORD:-}" ]; then
+        PANEL_PASSWORD=$(od -An -N12 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')
+        [ -n "$PANEL_PASSWORD" ] || PANEL_PASSWORD="bark-$(date +%s)"
+    fi
+    local saved=""
+    [ -r "$PANEL_PASSWORD_CONF" ] && saved=$(cat "$PANEL_PASSWORD_CONF" 2>/dev/null)
+    if [ "$saved" != "$PANEL_PASSWORD" ]; then
+        (umask 077; printf '%s' "$PANEL_PASSWORD" > "$PANEL_PASSWORD_CONF") 2>/dev/null || true
+        chmod 600 "$PANEL_PASSWORD_CONF" 2>/dev/null || true
+    fi
 }
 
 find_python() {
@@ -69,7 +115,7 @@ fail() {
     exit 1
 }
 
-pid_of() {  # pid_of <pidfile>
+pid_of() {
     [ -r "$1" ] || return 1
     local p
     p=$(head -n 1 "$1" 2>/dev/null | tr -d '[:space:]')
@@ -80,9 +126,11 @@ pid_of() {  # pid_of <pidfile>
 start_bark() {
     if pid_of "$BARK_PID" >/dev/null; then return 0; fi
     [ -x "$BARK_BIN" ] || fail "bark-server 二进制不存在或不可执行：$BARK_BIN"
-    echo "$(date '+%F %T') - starting bark-server on 0.0.0.0:${BARK_PORT}" >> "$BARK_LOG"
+    local listen_addr="0.0.0.0:${BARK_PORT}"
+    [ "$IPV6_LISTEN" = "1" ] && listen_addr="[::]:${BARK_PORT}"
+    echo "$(date '+%F %T') - starting bark-server on ${listen_addr}" >> "$BARK_LOG"
     "$BARK_BIN" \
-        --addr "0.0.0.0:${BARK_PORT}" \
+        --addr "$listen_addr" \
         --data "$VAR_DIR" \
         >> "$BARK_LOG" 2>&1 &
     echo "$!" > "$BARK_PID"
@@ -108,6 +156,8 @@ start_panel() {
 
     BARK_PANEL_BIND=0.0.0.0 \
     BARK_PANEL_PORT="$PANEL_PORT" \
+    BARK_PANEL_PASSWORD="$PANEL_PASSWORD" \
+    BARK_IPV6_LISTEN="$IPV6_LISTEN" \
     BARK_BASE="http://127.0.0.1:${BARK_PORT}" \
     BARK_PORT="$BARK_PORT" \
     BARK_BIN="$BARK_BIN" \
@@ -135,7 +185,7 @@ start_panel() {
     fail "管理面板在 10 秒内未响应 127.0.0.1:${PANEL_PORT}，请查看 ${PANEL_LOG}"
 }
 
-stop_pid() {  # stop_pid <pidfile> <name>
+stop_pid() {
     local pf="$1" name="$2" pid i
     pid=$(pid_of "$pf") || { rm -f "$pf"; return 0; }
     kill -TERM "$pid" 2>/dev/null
@@ -155,9 +205,12 @@ do_start() {
     save_ports
     load_public_domain
     save_public_domain
+    load_ipv6
+    save_ipv6
+    load_panel_password
     start_bark
     start_panel
-    echo "$(date '+%F %T') - started (bark=${BARK_PORT}, panel=${PANEL_PORT})" >> "${VAR_DIR}/info.log"
+    echo "$(date '+%F %T') - started (bark=${BARK_PORT}, panel=${PANEL_PORT}, ipv6=${IPV6_LISTEN})" >> "${VAR_DIR}/info.log"
     return 0
 }
 

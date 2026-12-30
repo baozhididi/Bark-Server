@@ -14,7 +14,7 @@ if find "$DIR" \( -name '__pycache__' -o -name '*.pyc' \) | grep -q .; then
     bad "存在 __pycache__ 或 .pyc"
 fi
 
-for f in bark.db settings.json public_domain.conf ports.conf aliases.json promo_seen bark.log panel.log; do
+for f in bark.db settings.json public_domain.conf ports.conf aliases.json promo_seen bark.log panel.log panel_password.conf ipv6.conf; do
     if find "$DIR" -name "$f" | grep -q .; then
         bad "存在运行数据文件: $f"
     fi

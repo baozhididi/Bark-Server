@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/fnOS-App-0ea5e9?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/platform-x86__64%20%7C%20ARM64-22c55e?style=flat-square" alt="platform">
-  <img src="https://img.shields.io/badge/version-1.0.1-34d399?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.2-34d399?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
@@ -25,7 +25,7 @@ This project packages that server as a fnOS app:
 
 - **Native process** — bark-server runs directly on the NAS, no Docker layer, starts with the app on boot
 - **Built-in panel** — devices, keys, pushes and logs are all handled in the browser; no SSH tweaking
-- **Guided install** — choose ports and an optional public domain during setup; scan a QR code to add the server on your phone
+- **Guided install** — choose ports, set a panel password and an optional public domain during setup; scan a QR code to add the server on your phone
 
 ## Features
 
@@ -53,7 +53,8 @@ This project packages that server as a fnOS app:
 - First visit recommends Image Server (push image library); once dismissed it moves into a header icon and can be reopened anytime
 - Light / dark / auto themes
 - Responsive on mobile
-- Install wizard: ports + optional Cloudflare Tunnel domain (leave empty to use the LAN address)
+- Install wizard: ports + panel password + optional Cloudflare Tunnel domain (leave empty to use the LAN address) + IPv6 listening switch (off by default)
+- Panel login protection: both the panel pages and the APIs require the password; it is stored in the app data directory
 
 ## Architecture
 
@@ -110,7 +111,7 @@ x86/
 **Manual install**: download the `.fpk` for your architecture from [Releases](https://github.com/baozhididi/Bark-Server/releases) first.
 
 1. fnOS App Center → manual install, pick the downloaded `.fpk`
-2. Fill in ports in the wizard (default `28080` push / `28081` panel) and an optional public domain
+2. Fill in ports (default `28080` push / `28081` panel), set a panel password, enter an optional public domain, and enable IPv6 listening if needed (off by default)
 3. Open the panel, tap the QR button in the header, scan with the Bark app
 
 ## Configuration
@@ -119,9 +120,11 @@ x86/
 | --- | --- | --- |
 | Bark push port | 28080 | Port used by the phone app and push requests |
 | Panel port | 28081 | Port used by the browser to open the panel |
+| Panel password | set at install | Required to sign in to the panel and call the management APIs |
 | Public domain | empty | Used to build the QR address; separate multiple domains with commas; empty means LAN address |
+| IPv6 listening | off | Off: the push service listens on IPv4 only; on: also listens on IPv6 |
 
-Change ports: run the wizard again from fnOS app settings (`wizard/config`).
+Change ports / password / IPv6 listening: run the wizard again from fnOS app settings (`wizard/config`); leave the password empty to keep the current one.
 Change domains: same place, or directly in the panel's QR dialog.
 
 ## Development & build
@@ -139,7 +142,7 @@ cd /tmp/bark-build && fnpack build
 # 4. Uninstall old → install new → verify in the panel
 ```
 
-What `preflight.sh` checks: `__pycache__` / `.pyc`, runtime data (`bark.db`, `settings.json`, `public_domain.conf`, logs…), leftover comments, and a private-terms list (kept outside the repo as `.private-patterns`, pointed to by `BARK_PATTERNS_FILE`).
+What `preflight.sh` checks: `__pycache__` / `.pyc`, runtime data (`bark.db`, `settings.json`, `public_domain.conf`, logs…), leftover comments, and IP / email / token-like secrets.
 
 ## Runtime data
 
@@ -154,8 +157,8 @@ All kept in the app's `TRIM_PKGVAR` directory (`/vol1/@appdata/com.bark.server/`
 | `ports.conf` | saved ports |
 | `aliases.json` | device aliases |
 | `promo_seen` | whether the recommendation dialog was seen |
-
-None of this data lives in the source or in the repository.
+| `panel_password.conf` | panel password (mode 600) |
+| `ipv6.conf` | saved IPv6 listening switch |
 
 ## Changelog
 

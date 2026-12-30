@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/fnOS-App-0ea5e9?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/platform-x86__64%20%7C%20ARM64-22c55e?style=flat-square" alt="platform">
-  <img src="https://img.shields.io/badge/version-1.0.1-34d399?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.2-34d399?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
@@ -25,7 +25,7 @@
 
 - **ネイティブプロセス**：bark-server が NAS 上で直接動作。Docker 層なし、アプリ起動時に自動で始まります
 - **管理パネル内蔵**：デバイス・キー・プッシュ・ログをすべてブラウザから操作。SSH で設定を書き換える必要なし
-- **ウィザード付きインストール**：セットアップ時にポートと任意の公開ドメインを入力。インストール後は QR コードでスマホと接続
+- **ウィザード付きインストール**：セットアップ時にポート、管理パネルのパスワード、任意の公開ドメインを入力。インストール後は QR コードでスマホと接続
 
 ## 機能
 
@@ -53,7 +53,8 @@
 - 初回訪問時に Image Server（プッシュ画像ライブラリ）を紹介。閉じるとヘッダーのアイコンに収まり、いつでも再表示可能
 - ライト / ダーク / 自動 の 3 テーマ
 - モバイル対応レイアウト
-- インストールウィザード：ポート + 任意の Cloudflare Tunnel ドメイン（空欄なら LAN アドレスを使用）
+- インストールウィザード：ポート + 管理パネルのパスワード + 任意の Cloudflare Tunnel ドメイン（空欄なら LAN アドレスを使用）+ IPv6 リッスン切替（既定はオフ）
+- 管理パネルのログイン保護：パネル画面と API のどちらもパスワードが必要。パスワードはアプリのデータディレクトリに保存されます
 
 ## アーキテクチャ
 
@@ -110,7 +111,7 @@ x86/
 **手動インストール**：[Releases](https://github.com/baozhididi/Bark-Server/releases) からアーキテクチャに合う `.fpk` をダウンロードします。
 
 1. fnOS アプリセンター → 手動インストール で、ダウンロードした `.fpk` を選択
-2. ウィザードでポート（既定 `28080` プッシュ / `28081` パネル）と任意の公開ドメインを入力
+2. ウィザードでポート（既定 `28080` プッシュ / `28081` パネル）、管理パネルのパスワード、任意の公開ドメインを入力し、必要なら IPv6 リッスンをオンにします（既定はオフ）
 3. パネルを開き、上部の QR ボタンから Bark アプリでスキャン
 
 ## 設定
@@ -119,9 +120,11 @@ x86/
 | --- | --- | --- |
 | Bark プッシュポート | 28080 | スマホアプリとプッシュリクエストが使うポート |
 | 管理パネルポート | 28081 | ブラウザからパネルを開くポート |
+| 管理パネルのパスワード | インストール時に設定 | パネルへのログインと管理 API の呼び出しに必要 |
 | 公開ドメイン | 空 | QR コードのアドレス生成に使用。複数はカンマ区切り。空なら LAN アドレス |
+| IPv6 リッスン | オフ | オフ：プッシュサービスは IPv4 のみ。オン：IPv6 でもリッスン |
 
-ポート変更：fnOS のアプリ設定からウィザードを再実行（`wizard/config`）。
+ポート / パスワード / IPv6 リッスンの変更：fnOS のアプリ設定からウィザードを再実行（`wizard/config`）。パスワードを空欄にすると現在のパスワードを維持します。
 ドメイン変更：同じ場所、またはパネルの QR ダイアログから直接。
 
 ## 開発とビルド
@@ -139,7 +142,7 @@ cd /tmp/bark-build && fnpack build
 # 4. 旧版をアンインストール → 新版をインストール → パネルで確認
 ```
 
-`preflight.sh` のチェック項目：`__pycache__` / `.pyc`、実行データ（`bark.db`、`settings.json`、`public_domain.conf`、ログなど）、残ったコメント、そしてプライベート用語リスト（リポジトリ外の `.private-patterns` に置き、`BARK_PATTERNS_FILE` で指定。リポジトリには入れません）。
+`preflight.sh` のチェック項目：`__pycache__` / `.pyc`、実行データ（`bark.db`、`settings.json`、`public_domain.conf`、ログなど）、残ったコメント、IP / メール / token などの機密文字列。
 
 ## 実行時データ
 
@@ -154,8 +157,8 @@ cd /tmp/bark-build && fnpack build
 | `ports.conf` | 保存されたポート |
 | `aliases.json` | デバイスの別名 |
 | `promo_seen` | おすすめダイアログを表示済みかどうか |
-
-ソースやリポジトリにこれらのデータは含まれません。
+| `panel_password.conf` | 管理パネルのパスワード（権限 600） |
+| `ipv6.conf` | 保存された IPv6 リッスン切替 |
 
 ## 更新履歴
 

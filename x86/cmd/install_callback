@@ -1,4 +1,5 @@
 #!/bin/bash
 set -u
 mkdir -p "${TRIM_PKGVAR}" 2>/dev/null
+rm -f "${TRIM_PKGVAR}/promo_seen" 2>/dev/null
 exit 0
