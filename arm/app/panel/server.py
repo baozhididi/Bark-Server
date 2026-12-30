@@ -18,28 +18,6 @@ sys.path.insert(0, BASE_DIR)
 from bbolt_read import devices as read_devices
 
 
-def norm_url(u):
-    u = str(u or "").strip().rstrip("/")
-    if not u:
-        return ""
-    if not re.match(r"^https?://", u):
-        u = "https://" + u
-    return u
-
-
-def parse_urls(raw):
-    if isinstance(raw, (list, tuple)):
-        items = raw
-    else:
-        items = re.split(r"[,，;；\s]+", str(raw or ""))
-    out = []
-    for it in items:
-        u = norm_url(it)
-        if u and u not in out:
-            out.append(u)
-    return out
-
-
 def _conf():
     conf = {
         "bind": "0.0.0.0",
@@ -52,7 +30,6 @@ def _conf():
         "aliases_file": "",
         "settings_file": "",
         "public_url": "",
-        "public_urls": [],
         "bark_port": "28080",
         "bark_bin": "",
         "data_dir": "",
@@ -86,26 +63,17 @@ def _conf():
         conf["aliases_file"] = os.path.join(os.path.dirname(conf["db_path"]), "aliases.json")
     if not conf.get("settings_file"):
         conf["settings_file"] = os.path.join(os.path.dirname(conf["db_path"]), "settings.json")
-    urls = []
     try:
         with open(conf["settings_file"], encoding="utf-8") as f:
             st = json.load(f)
-        if isinstance(st, dict):
-            raw = st.get("public_urls")
-            if raw in (None, "", []):
-                raw = st.get("public_url")
-            urls = parse_urls(raw)
+        if isinstance(st, dict) and st.get("public_url"):
+            conf["public_url"] = str(st["public_url"])
     except (OSError, ValueError):
         pass
-    if not urls and conf.get("public_url"):
-        urls = parse_urls(conf["public_url"])
-    conf["public_urls"] = urls
-    conf["public_url"] = urls[0] if urls else ""
     return conf
 
 
 CONF = _conf()
-PROMO_FILE = os.path.join(CONF["data_dir"], "promo_seen")
 def _pid_alive(pid):
     try:
         os.kill(int(pid), 0)
@@ -397,19 +365,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self._authed():
                 return self._file("login.html")
             return self._file("index.html")
-        if u.path == "/settings":
-            if not self._authed():
-                return self._file("login.html")
-            return self._file("settings.html")
         if u.path == "/login":
             return self._file("login.html")
         if u.path == "/qrcode.min.js":
             with open(os.path.join(BASE_DIR, "qrcode.min.js"), "rb") as f:
                 return self._send(200, f.read(), "application/javascript; charset=utf-8",
-                                  headers={"Cache-Control": "public, max-age=604800"})
-        if u.path == "/isicon.png":
-            with open(os.path.join(BASE_DIR, "isicon.png"), "rb") as f:
-                return self._send(200, f.read(), "image/png",
                                   headers={"Cache-Control": "public, max-age=604800"})
         if u.path in ("/logo.png", "/favicon.ico", "/apple-touch-icon.png"):
             with open(os.path.join(BASE_DIR, "logo.png"), "rb") as f:
@@ -424,13 +384,11 @@ class Handler(BaseHTTPRequestHandler):
                                         "info": server_info(), "db": db_stat(),
                                         "devices": len(devs), "db_error": err,
                                         "public_url": CONF.get("public_url") or "",
-                                        "public_urls": CONF.get("public_urls") or [],
                                         "lan_ip": lan_ip(),
                                         "bark_port": CONF.get("bark_port") or "28080",
                                         "ipv6_listen": bool(CONF.get("ipv6")),
                                         "app_version": CONF.get("app_version") or "",
                                         "bark_base": CONF.get("bark_base") or "",
-                                        "promo": not os.path.exists(PROMO_FILE),
                                         "now": int(time.time())})
             if u.path == "/api/devices":
                 devs, err = device_list()
@@ -457,28 +415,17 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/"):
             if not self._authed():
                 return self._send(401, {"error": "unauthorized"})
-            if u.path == "/api/promo_seen":
-                try:
-                    with open(PROMO_FILE, "w", encoding="utf-8") as f:
-                        f.write("1")
-                except OSError:
-                    return self._send(500, {"error": "保存失败"})
-                return self._send(200, {"ok": True})
             if u.path == "/api/settings":
-                raw = body.get("public_urls")
-                if raw is None:
-                    raw = body.get("public_url")
-                urls = parse_urls(raw)
+                url = str(body.get("public_url") or "").strip().rstrip("/")
+                if url and not re.match(r"^https?://", url):
+                    return self._send(400, {"error": "地址需要以 http:// 或 https:// 开头"})
                 try:
                     with open(CONF["settings_file"], "w", encoding="utf-8") as f:
-                        json.dump({"public_url": urls[0] if urls else "", "public_urls": urls},
-                                  f, ensure_ascii=False)
+                        json.dump({"public_url": url}, f, ensure_ascii=False)
                 except OSError:
                     return self._send(500, {"error": "保存失败"})
-                CONF["public_urls"] = urls
-                CONF["public_url"] = urls[0] if urls else ""
-                return self._send(200, {"ok": True, "public_url": CONF["public_url"],
-                                        "public_urls": urls})
+                CONF["public_url"] = url
+                return self._send(200, {"ok": True, "public_url": url})
             if u.path == "/api/clear_deleted":
                 try:
                     removed = clear_deleted_devices()

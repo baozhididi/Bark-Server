@@ -1,0 +1,7 @@
+{
+    "defaults": {
+        "run-as": "package"
+    },
+    "username": "com.bark.server",
+    "groupname": "com.bark.server"
+}
