@@ -40,10 +40,12 @@
     font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
     transition:background .25s,color .25s;-webkit-font-smoothing:antialiased}
   ::selection{background:rgba(52,211,153,.28)}
-  button{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);transition:background .15s,border-color .15s,filter .15s,box-shadow .15s;
+  button{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s,border-color .18s,filter .18s,box-shadow .18s;will-change:transform;
     padding:8px 12px;border-radius:11px;cursor:pointer;transition:background .15s,border-color .15s,transform .08s}
   button:hover{background:var(--ghover);border-color:var(--ghoverbd)}
-  button:active{transform:translateY(1px)}
+  button:hover,a.icon:hover{transform:translateY(-2px) scale(1.03)}
+  button.icon:hover,a.icon:hover{box-shadow:0 10px 22px rgba(0,0,0,.35)}
+  button:active,a.icon:active{transform:translateY(0) scale(.97);box-shadow:0 4px 12px rgba(0,0,0,.28)}
   button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
   button.primary{background:linear-gradient(180deg,#34d399,#10b981);border-color:#0e9f6e;color:#03251a;font-weight:650}
   button.primary:hover{background:linear-gradient(180deg,#3ee0a6,#12c48c)}
@@ -300,6 +302,17 @@
         <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
       </svg>
     </button>
+    <a class="icon" id="setBtn" href="__BASE__/settings" title="设置" aria-label="设置">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+      </svg>
+    </a>
+    <button class="icon" id="outBtn" title="退出登录" aria-label="退出登录">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>
+      </svg>
+    </button>
     <button class="icon" id="qrBtn" title="扫码添加服务器" aria-label="扫码添加服务器">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
@@ -328,12 +341,6 @@
         </svg>
       </button>
     </div>
-    <a class="icon" id="setBtn" href="__BASE__/settings" title="设置" aria-label="设置">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3.2"/>
-        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
-      </svg>
-    </a>
   </div>
 </header>
 
@@ -913,6 +920,11 @@ pwOk.onclick = async () => {
     try{ await fetch("__BASE__/api/logout", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"}); }catch(e){}
     setTimeout(() => { location.href = "__BASE__/login"; }, 600);
   }catch(e){ pwErr.textContent = "修改失败：" + e.message; pwOk.disabled = false; }
+};
+
+$("#outBtn").onclick = async () => {
+  try{ await fetch("__BASE__/api/logout", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"}); }catch(e){}
+  location.href = "__BASE__/login";
 };
 
 $("#qrBtn").onclick = () => { $("#qrModal").hidden = false; renderQR(); };
