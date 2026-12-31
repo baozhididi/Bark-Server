@@ -124,7 +124,8 @@ x86/
 | Public domain | empty | Used to build the QR address; separate multiple domains with commas; empty means LAN address |
 | IPv6 listening | off | Off: the push service listens on IPv4 only; on: also listens on IPv6 |
 
-Change ports / password / IPv6 listening: run the wizard again from fnOS app settings (`wizard/config`); leave the password empty to keep the current one.
+Change ports / IPv6 listening: run the wizard again from fnOS app settings (`wizard/config`).
+Change password: the panel password is set at install time only; to change it, uninstall and reinstall the app.
 Change domains: same place, or directly in the panel's QR dialog.
 
 ## Development & build
