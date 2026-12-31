@@ -28,6 +28,7 @@
 
 ## 介面預覽
 
+> 介面預覽使用虛構的示範資料（網域、裝置名稱、金鑰與日誌均為範例）。
 | 裝置面板 | 掃碼新增 |
 | --- | --- |
 | ![裝置面板](assets/screenshot-panel.png) | ![掃碼新增](assets/screenshot-qr.png) |

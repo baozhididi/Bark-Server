@@ -28,6 +28,7 @@
 
 ## 界面预览
 
+> 界面预览使用虚构的演示数据（域名、设备名、密钥与日志均为示例）。
 | 设备面板 | 扫码添加 |
 | --- | --- |
 | ![设备面板](assets/screenshot-panel.png) | ![扫码添加](assets/screenshot-qr.png) |

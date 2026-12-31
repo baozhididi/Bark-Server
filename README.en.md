@@ -28,6 +28,7 @@
 
 ## Screenshots
 
+> Screenshots use fictional demo data (domains, device names, keys and logs are examples).
 | Devices | Add by QR code |
 | --- | --- |
 | ![Devices](assets/screenshot-panel.png) | ![Add by QR code](assets/screenshot-qr.png) |
