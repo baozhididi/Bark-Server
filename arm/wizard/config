@@ -57,7 +57,7 @@
       },
       {
         "type": "tips",
-        "helpText": "填你解析到这台 NAS 的域名（如 bark.example.com），用于生成手机扫码添加服务器的地址。建议搭配应用商店的 Cloudflare Tunnel 应用使用：在 Cloudflare 后台把该域名指向本机 Bark 端口即可。留空则二维码用局域网地址。"
+        "helpText": "填解析到这台 NAS 的域名（如 bark.example.com），用于生成手机扫码添加服务器的地址。有多个域名时用英文逗号隔开一起填，面板二维码里可手动切换扫哪个。建议搭配应用商店的 Cloudflare Tunnel 应用使用：在 Cloudflare 后台把域名指向本机 Bark 端口即可。留空则二维码用局域网地址。"
       }
     ]
   },
@@ -65,9 +65,26 @@
     "stepTitle": "安全设置",
     "items": [
       {
+        "type": "password",
+        "field": "wizard_panel_password",
+        "label": "管理面板密码",
+        "initValue": "",
+        "rules": [
+          {
+            "required": false,
+            "message": ""
+          }
+        ]
+      },
+      {
+        "type": "tips",
+        "helpText": "留空则保持当前密码；填写新密码会立即替换当前密码。"
+      },
+      {
         "type": "switch",
         "field": "wizard_ipv6_listen",
-        "label": "公网 IPv6 监听"
+        "label": "公网 IPv6 监听",
+        "initValue": "false"
       },
       {
         "type": "tips",

@@ -57,7 +57,7 @@
       },
       {
         "type": "tips",
-        "helpText": "填你解析到这台 NAS 的域名（如 bark.example.com），用于生成手机扫码添加服务器的地址。建议搭配应用商店的 Cloudflare Tunnel 应用使用：在 Cloudflare 后台把该域名指向本机 Bark 端口即可。留空则二维码用局域网地址。"
+        "helpText": "填解析到这台 NAS 的域名（如 bark.example.com），用于生成手机扫码添加服务器的地址。有多个域名时用英文逗号隔开一起填，面板二维码里可手动切换扫哪个。建议搭配应用商店的 Cloudflare Tunnel 应用使用：在 Cloudflare 后台把域名指向本机 Bark 端口即可。留空则二维码用局域网地址。"
       }
     ]
   },

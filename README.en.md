@@ -120,7 +120,7 @@ x86/
 | --- | --- | --- |
 | Bark push port | 28080 | Port used by the phone app and push requests |
 | Panel port | 28081 | Port used by the browser to open the panel |
-| Panel password | set at install | Required to sign in to the panel and call the management APIs |
+| Panel password | set at install | Required to sign in to the panel and call the management APIs; changeable in the panel |
 | Public domain | empty | Used to build the QR address; separate multiple domains with commas; empty means LAN address |
 | IPv6 listening | off | Off: the push service listens on IPv4 only; on: also listens on IPv6 |
 

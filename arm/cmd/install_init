@@ -1,8 +1,2 @@
 #!/bin/bash
-set -u
-mkdir -p "${TRIM_PKGVAR}" 2>/dev/null
-# 全新安装时向导必填新密码：清掉卸载残留的旧密码文件，避免新密码被旧文件顶掉
-if [ -n "${wizard_panel_password:-}" ]; then
-    rm -f "${TRIM_PKGVAR}/panel_password.conf" 2>/dev/null || true
-fi
 exit 0

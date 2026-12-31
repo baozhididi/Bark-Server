@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-mode="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090b0e">
+<link rel="icon" type="image/png" href="__BASE__/logo.png">
+<link rel="apple-touch-icon" href="__BASE__/logo.png">
+<title>设置 · Bark Server</title>
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#090b0e; --bg2:#0d1116; --panel:#12161b; --panel2:#171d24; --line:#1f2731;
+    --line2:#171e26; --hover:#151c24; --input:#0c1115; --tagbg:#161d25;
+    --txt:#e9eef4; --dim:#8a98a8; --dim2:#63707f;
+    --acc:#34d399; --acc2:#38bdf8; --warn:#fbbf24; --err:#f87171;
+    --hdr:rgba(9,11,14,.78); --toastbg:#182029; --toastbd:#2b3743;
+    --ghover:rgba(52,211,153,.15); --ghoverbd:rgba(52,211,153,.42);
+    --skel:#161d25;
+  }
+  html[data-theme="light"]{
+    color-scheme: light;
+    --bg:#f1f4f8; --bg2:#e9eef5; --panel:#ffffff; --panel2:#f5f8fb; --line:#dfe6ee;
+    --line2:#eef2f7; --hover:#f7fafc; --input:#f8fafc; --tagbg:#f1f5f9;
+    --txt:#0e1620; --dim:#5f6e7f; --dim2:#8a98a8;
+    --acc:#059669; --acc2:#0284c7; --warn:#b45309; --err:#dc2626;
+    --hdr:rgba(241,244,248,.82); --toastbg:#ffffff; --toastbd:#d9e1ea;
+    --ghover:rgba(5,150,105,.12); --ghoverbd:rgba(5,150,105,.38);
+    --skel:#eef2f7;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:
+      radial-gradient(1100px 500px at 50% -12%, rgba(52,211,153,.07), transparent 65%),
+      var(--bg);
+    color:var(--txt);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
+    transition:background .25s,color .25s;-webkit-font-smoothing:antialiased}
+  ::selection{background:rgba(52,211,153,.28)}
+  button{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);
+    padding:8px 12px;border-radius:11px;cursor:pointer;transition:background .15s,border-color .15s,transform .08s}
+  button:hover{background:var(--ghover);border-color:var(--ghoverbd)}
+  button:active{transform:translateY(1px)}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+  button.mini{font-size:12px;padding:5px 11px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);color:var(--txt);white-space:nowrap;flex:0 0 auto}
+  button.mini:hover{background:var(--ghover);border-color:var(--ghoverbd)}
+  button.mini.iconbtn{padding:0;width:34px;height:34px;display:inline-grid;place-items:center;flex:0 0 auto}
+  a.icon{padding:0;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--txt);text-decoration:none;
+    transition:background .15s,border-color .15s;flex:0 0 auto}
+  a.icon:hover{background:var(--ghover);border-color:var(--ghoverbd)}
+
+  header{position:sticky;top:0;z-index:20;background:var(--hdr);
+    backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);
+    border-bottom:1px solid var(--line)}
+  .hwrap{max-width:1180px;margin:0 auto;padding:11px 18px;display:flex;align-items:center;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand h1{font-size:15.5px;margin:0;font-weight:650;letter-spacing:.2px;white-space:nowrap}
+  .brand .sub{font-size:11.5px;color:var(--dim2);margin-top:-1px;white-space:nowrap}
+  .grow{flex:1}
+
+  main{max-width:1180px;margin:0 auto;padding:20px 18px 60px}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+  @media(max-width:980px){.grid{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:560px){.grid{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+    border-radius:16px;padding:13px 14px;display:flex;gap:11px;align-items:center;min-width:0}
+  .stat .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
+    background:var(--panel2);border:1px solid var(--line);color:var(--acc)}
+  .stat .k{font-size:11px;color:var(--dim2);letter-spacing:.5px}
+  .stat .v{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.25;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat .v small{font-size:11.5px;color:var(--dim);font-weight:400;margin-left:2px}
+
+  #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);opacity:0;
+    background:var(--toastbg);border:1px solid var(--toastbd);color:var(--txt);padding:10px 16px;border-radius:13px;
+    font-size:13.5px;transition:opacity .22s,transform .22s;pointer-events:none;z-index:60;max-width:90vw;text-align:center;
+    box-shadow:0 14px 44px rgba(0,0,0,.35)}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .footer{text-align:center;color:var(--dim2);font-size:11.5px;margin-top:18px}
+  @media(max-width:560px){
+    .hwrap{padding:9px 12px;gap:8px}
+    .brand .sub{display:none}
+    main{padding:14px 12px 50px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <a class="icon" href="__BASE__/" title="返回" aria-label="返回">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 5l-7 7 7 7"/>
+      </svg>
+    </a>
+    <div class="brand">
+      <div>
+        <h1>设置</h1>
+        <div class="sub">运行状态</div>
+      </div>
+    </div>
+    <span class="grow"></span>
+    <button class="mini" id="logout" title="退出登录">退出登录</button>
+    <button class="mini iconbtn" id="reload" title="刷新" aria-label="刷新">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="grid" id="stats">
+    <div class="stat"><div class="k">加载中</div></div>
+  </div>
+
+  <div class="footer">Bark Panel · 数据来自 bark.db 与服务日志</div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const THEME_KEY = "bark-theme", THEME_MODES = ["auto","light","dark"];
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+function currentMode(){ const v = localStorage.getItem(THEME_KEY); return THEME_MODES.includes(v) ? v : "auto"; }
+function applyTheme(mode){
+  const eff = mode === "auto" ? (mq.matches ? "dark" : "light") : mode;
+  document.documentElement.dataset.theme = eff;
+  document.documentElement.dataset.mode = mode;
+  document.querySelector("meta[name=theme-color]").setAttribute("content", eff === "dark" ? "#090b0e" : "#f1f4f8");
+}
+mq.addEventListener("change", () => { if(currentMode() === "auto") applyTheme("auto"); });
+applyTheme(currentMode());
+
+function toast(msg, ms = 2200){ const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"), ms); }
+function dur(s){ if(!s) return "—"; const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+  if(d) return d+" 天 "+h+" 小时"; if(h) return h+" 小时 "+m+" 分"; return m+" 分钟"; }
+function bytes(n){ if(!n) return "0 B"; if(n<1024) return n+" B";
+  if(n<1048576) return (n/1024).toFixed(1)+" KB"; return (n/1048576).toFixed(1)+" MB"; }
+
+const ICONS = {
+  dev:'<path d="M7 2h10v20H7z"/><path d="M11 18h2"/>',
+  bolt:'<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>',
+  tag:'<path d="M20 12 12 20 4 12V4h8Z"/><circle cx="8.5" cy="8.5" r="1.2"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  db:'<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  loop:'<path d="M3 12a9 9 0 0 1 15.5-6.2"/><path d="M21 4v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2"/><path d="M3 20v-5h5"/>'
+};
+const svg = d => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[d]||""}</svg>`;
+
+async function api(path, opts){
+  const r = await fetch(path, Object.assign({headers:{"Content-Type":"application/json"}}, opts));
+  if(r.status === 401){ location.href = "__BASE__/login"; throw new Error("unauthorized"); }
+  return r.json();
+}
+
+async function loadOverview(){
+  try{
+    const o = await api("__BASE__/api/overview");
+    const c = o.container, inf = o.info || {};
+    const appVer = o.app_version ? "v" + String(o.app_version).replace(/^v/i, "") : "—";
+    const cards = [
+      ["dev","设备", o.devices, "台"],
+      ["bolt","响应", o.ping_ms === null ? "—" : o.ping_ms, "ms"],
+      ["clock","已运行", dur(c.uptime_seconds), ""],
+      ["db","数据库", bytes(o.db.size), ""],
+      ["tag","Bark Build", inf.version || "—", ""],
+      ["loop","Bark Server", appVer, ""],
+    ];
+    $("#stats").innerHTML = cards.map(([ic,k,v,u]) =>
+      `<div class="stat"><div class="ic">${svg(ic)}</div><div style="min-width:0">
+        <div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div></div>`).join("");
+  }catch(e){ $("#stats").innerHTML = '<div class="stat"><div class="k">连不上</div></div>'; }
+}
+
+$("#reload").onclick = async () => { await loadOverview(); toast("已刷新"); };
+$("#logout").onclick = async () => {
+  try { await fetch("__BASE__/api/logout", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"}); } catch(e) {}
+  location.href = "__BASE__/login";
+};
+
+loadOverview();
+setInterval(loadOverview, 20000);
+</script>
+</body>
+</html>
