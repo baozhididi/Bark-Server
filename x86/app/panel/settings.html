@@ -101,7 +101,11 @@
       </div>
     </div>
     <span class="grow"></span>
-    <button class="mini" id="logout" title="退出登录">退出登录</button>
+    <button class="mini iconbtn" id="logout" title="退出登录" aria-label="退出登录">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>
+      </svg>
+    </button>
     <button class="mini iconbtn" id="reload" title="刷新" aria-label="刷新">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>
@@ -114,6 +118,15 @@
   <div class="grid" id="stats">
     <div class="stat"><div class="k">加载中</div></div>
   </div>
+
+  <section style="background:var(--panel);border:1px solid var(--line);border-radius:18px;margin-top:16px;padding:16px 18px;display:grid;gap:12px;max-width:560px">
+    <h2 style="font-size:14.5px;margin:0">修改访问密码</h2>
+    <div style="display:grid;gap:6px"><label style="font-size:12.5px;color:var(--dim)">当前密码</label><input type="password" id="pwOld" autocomplete="current-password" style="font:inherit;color:var(--txt);background:var(--input);border:1px solid var(--line);border-radius:11px;padding:10px 12px;outline:none"></div>
+    <div style="display:grid;gap:6px"><label style="font-size:12.5px;color:var(--dim)">新密码（至少 6 位）</label><input type="password" id="pwNew" autocomplete="new-password" style="font:inherit;color:var(--txt);background:var(--input);border:1px solid var(--line);border-radius:11px;padding:10px 12px;outline:none"></div>
+    <div style="display:grid;gap:6px"><label style="font-size:12.5px;color:var(--dim)">确认新密码</label><input type="password" id="pwNew2" autocomplete="new-password" style="font:inherit;color:var(--txt);background:var(--input);border:1px solid var(--line);border-radius:11px;padding:10px 12px;outline:none"></div>
+    <div id="pwErr" style="min-height:16px;font-size:12.5px;color:var(--err)"></div>
+    <button id="pwOk" style="justify-self:start;padding:10px 16px;border-radius:11px;background:linear-gradient(180deg,#34d399,#10b981);border:1px solid #0e9f6e;color:#03251a;font-weight:650">确认修改</button>
+  </section>
 
   <div class="footer">Bark Panel · 数据来自 bark.db 与服务日志</div>
 </main>
@@ -176,7 +189,21 @@ async function loadOverview(){
   }catch(e){ $("#stats").innerHTML = '<div class="stat"><div class="k">连不上</div></div>'; }
 }
 
-$("#reload").onclick = async () => { await loadOverview(); toast("已刷新"); };
+$("#reload").onclick = async () => { await $("#pwOk").onclick = async () => {
+  const np = $("#pwNew").value;
+  if(!np || np.length < 6){ $("#pwErr").textContent = "新密码至少 6 位"; return; }
+  if(np !== $("#pwNew2").value){ $("#pwErr").textContent = "两次输入的新密码不一致"; return; }
+  $("#pwOk").disabled = true; $("#pwErr").textContent = "";
+  try{
+    const r = await api("__BASE__/api/password", {method:"POST", body: JSON.stringify({old_password: $("#pwOld").value, new_password: np})});
+    if(r.error){ $("#pwErr").textContent = r.error; $("#pwOk").disabled = false; return; }
+    toast("密码已修改，请重新登录");
+    try{ await fetch("__BASE__/api/logout", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"}); }catch(e){}
+    setTimeout(() => { location.href = "__BASE__/login"; }, 700);
+  }catch(e){ $("#pwErr").textContent = "修改失败：" + e.message; $("#pwOk").disabled = false; }
+};
+
+loadOverview(); toast("已刷新"); };
 $("#logout").onclick = async () => {
   try { await fetch("__BASE__/api/logout", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"}); } catch(e) {}
   location.href = "__BASE__/login";
