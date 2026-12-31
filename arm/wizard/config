@@ -67,8 +67,7 @@
       {
         "type": "switch",
         "field": "wizard_ipv6_listen",
-        "label": "公网 IPv6 监听",
-        "initValue": "false"
+        "label": "公网 IPv6 监听"
       },
       {
         "type": "tips",
