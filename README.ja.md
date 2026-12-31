@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/fnOS-App-0ea5e9?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/platform-x86__64%20%7C%20ARM64-22c55e?style=flat-square" alt="platform">
-  <img src="https://img.shields.io/badge/version-1.0.1-34d399?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.2-34d399?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
@@ -125,7 +125,7 @@ x86/
 | IPv6 リッスン | オフ | オフ：プッシュサービスは IPv4 のみ。オン：IPv6 でもリッスン |
 
 ポート / IPv6 リッスンの変更：fnOS のアプリ設定からウィザードを再実行（`wizard/config`）。
-パスワードの変更：管理パネルのパスワードはインストール時にのみ設定できます。変更するにはアプリをアンインストールして再インストールしてください。
+パスワードの変更：パネルにログイン後、右上の鍵アイコン（パスワード変更）から変更できます。変更後は再ログインが必要です。
 ドメイン変更：同じ場所、またはパネルの QR ダイアログから直接。
 
 ## 開発とビルド

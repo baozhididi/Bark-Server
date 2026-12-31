@@ -65,24 +65,8 @@
     "stepTitle": "安全设置",
     "items": [
       {
-        "type": "password",
-        "field": "wizard_panel_password",
-        "label": "管理面板密码",
-        "initValue": "",
-        "rules": [
-          {
-            "required": true,
-            "message": "请设置管理面板登录密码"
-          },
-          {
-            "min": 6,
-            "message": "密码至少 6 位"
-          }
-        ]
-      },
-      {
         "type": "tips",
-        "helpText": "管理面板和接口都需要先输入密码登录，请妥善保管，忘记密码需卸载后重新安装。"
+        "helpText": "面板密码保持不变，可在管理面板右上角的「修改访问密码」中修改。"
       },
       {
         "type": "switch",

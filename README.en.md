@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/fnOS-App-0ea5e9?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/platform-x86__64%20%7C%20ARM64-22c55e?style=flat-square" alt="platform">
-  <img src="https://img.shields.io/badge/version-1.0.1-34d399?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.2-34d399?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
@@ -125,7 +125,7 @@ x86/
 | IPv6 listening | off | Off: the push service listens on IPv4 only; on: also listens on IPv6 |
 
 Change ports / IPv6 listening: run the wizard again from fnOS app settings (`wizard/config`).
-Change password: the panel password is set at install time only; to change it, uninstall and reinstall the app.
+Change password: sign in to the panel and click the key icon ("change password") in the top-right corner; you will need to sign in again afterwards.
 Change domains: same place, or directly in the panel's QR dialog.
 
 ## Development & build

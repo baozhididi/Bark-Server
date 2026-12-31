@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/fnOS-App-0ea5e9?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/platform-x86__64%20%7C%20ARM64-22c55e?style=flat-square" alt="platform">
-  <img src="https://img.shields.io/badge/version-1.0.1-34d399?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.2-34d399?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
@@ -125,7 +125,7 @@ x86/
 | IPv6 監聽 | 關閉 | 關閉時推送服務只監聽 IPv4；開啟後同時監聽 IPv6 |
 
 改埠號 / IPv6 監聽：在 fnOS 應用設定裡重新走一遍精靈（`wizard/config`）。
-改密碼：面板密碼僅在安裝時設定，如需更改需解除安裝後重新安裝。
+改密碼：登入面板後，點選右上角的「修改存取密碼」（鑰匙圖示）即可修改，修改後需重新登入。
 改網域：同上，或在面板 QR Code 視窗裡直接改。
 
 ## 開發與建置

@@ -250,6 +250,11 @@
       </div>
     </div>
     <span class="grow"></span>
+    <button class="icon" id="pwBtn" title="修改访问密码" aria-label="修改访问密码">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+      </svg>
+    </button>
     <button class="icon" id="qrBtn" title="扫码添加服务器" aria-label="扫码添加服务器">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
@@ -377,6 +382,17 @@
   </div>
 </div>
 
+<div id="pwModal" class="modal" hidden>
+  <div class="modal-box" style="width:min(360px,92vw);text-align:left">
+    <button class="modal-x" id="pwClose" aria-label="关闭">×</button>
+    <h3 style="margin:0 0 14px;font-size:16px">修改访问密码</h3>
+    <div class="field"><label class="f" for="pwOld">当前密码</label><input type="password" id="pwOld" autocomplete="current-password"></div>
+    <div class="field" style="margin-top:10px"><label class="f" for="pwNew">新密码（至少 6 位）</label><input type="password" id="pwNew" autocomplete="new-password"></div>
+    <div class="field" style="margin-top:10px"><label class="f" for="pwNew2">确认新密码</label><input type="password" id="pwNew2" autocomplete="new-password"></div>
+    <div id="pwErr" style="min-height:18px;margin-top:8px;font-size:13px;color:#f87171"></div>
+    <button class="primary" id="pwOk" style="width:100%;padding:10px">确认修改</button>
+  </div>
+</div>
 <div id="delModal" class="modal" hidden>
   <div class="modal-box" style="text-align:left;width:min(460px,94vw)">
     <button class="modal-x" id="delClose" aria-label="关闭">×</button>
@@ -790,6 +806,24 @@ function renderQR(){
     $("#qrTip").textContent = "生成二维码失败：" + e.message;
   }
 }
+
+const pwModal = $("#pwModal"), pwOld = $("#pwOld"), pwNew = $("#pwNew"), pwNew2 = $("#pwNew2"), pwErr = $("#pwErr"), pwOk = $("#pwOk");
+$("#pwBtn").onclick = () => { pwErr.textContent = ""; pwOld.value = pwNew.value = pwNew2.value = ""; pwModal.hidden = false; pwOld.focus(); };
+$("#pwClose").onclick = () => { pwModal.hidden = true; };
+pwModal.onclick = e => { if(e.target.id === "pwModal") pwModal.hidden = true; };
+pwOk.onclick = async () => {
+  if(!pwNew.value || pwNew.value.length < 6){ pwErr.textContent = "新密码至少 6 位"; return; }
+  if(pwNew.value !== pwNew2.value){ pwErr.textContent = "两次输入的新密码不一致"; return; }
+  pwOk.disabled = true; pwErr.textContent = "";
+  try{
+    const r = await api("__BASE__/api/password", {method:"POST", body: JSON.stringify({old_password: pwOld.value, new_password: pwNew.value})});
+    if(r.error){ pwErr.textContent = r.error; pwOk.disabled = false; return; }
+    toast("密码已修改，请重新登录");
+    pwModal.hidden = true;
+    try{ await fetch("__BASE__/api/logout", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"}); }catch(e){}
+    setTimeout(() => { location.href = "__BASE__/login"; }, 600);
+  }catch(e){ pwErr.textContent = "修改失败：" + e.message; pwOk.disabled = false; }
+};
 
 $("#qrBtn").onclick = () => { $("#qrModal").hidden = false; renderQR(); };
 $("#qrClose").onclick = () => { $("#qrModal").hidden = true; };

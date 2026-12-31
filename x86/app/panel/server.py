@@ -37,6 +37,7 @@ def _conf():
         "socket": "",
         "prefix": "",
         "ipv6": False,
+        "password_file": "",
     }
     try:
         with open(os.path.join(BASE_DIR, "config.json"), encoding="utf-8") as f:
@@ -50,7 +51,8 @@ def _conf():
                      ("public_url", "BARK_PUBLIC_URL"), ("bark_port", "BARK_PORT"),
                      ("bark_bin", "BARK_BIN"), ("data_dir", "BARK_DATA_DIR"),
                      ("app_version", "APP_VERSION"), ("socket", "BARK_PANEL_SOCKET"),
-                     ("prefix", "BARK_GATEWAY_PREFIX"), ("ipv6", "BARK_IPV6_LISTEN")):
+                     ("prefix", "BARK_GATEWAY_PREFIX"), ("ipv6", "BARK_IPV6_LISTEN"),
+                     ("password_file", "BARK_PANEL_PASSWORD_FILE")):
         if os.environ.get(env):
             conf[key] = os.environ[env]
     conf["port"] = int(conf["port"])
@@ -426,6 +428,27 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(500, {"error": "保存失败"})
                 CONF["public_url"] = url
                 return self._send(200, {"ok": True, "public_url": url})
+            if u.path == "/api/password":
+                old = str(body.get("old_password") or "")
+                new = str(body.get("new_password") or "")
+                if CONF.get("password") and not hmac.compare_digest(old, CONF["password"]):
+                    time.sleep(0.4)
+                    return self._send(403, {"error": "当前密码不对"})
+                if len(new) < 6:
+                    return self._send(400, {"error": "新密码至少 6 位"})
+                if len(new) > 64:
+                    return self._send(400, {"error": "新密码太长了（最多 64 位）"})
+                pf = CONF.get("password_file") or ""
+                if pf:
+                    try:
+                        fd = os.open(pf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                        with os.fdopen(fd, "w", encoding="utf-8") as f:
+                            f.write(new)
+                        os.chmod(pf, 0o600)
+                    except OSError:
+                        return self._send(500, {"error": "保存失败"})
+                CONF["password"] = new
+                return self._send(200, {"ok": True})
             if u.path == "/api/clear_deleted":
                 try:
                     removed = clear_deleted_devices()

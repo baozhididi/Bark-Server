@@ -1,5 +1,5 @@
 appname                    = com.bark.server
-version                    = 1.0.1
+version                    = 1.0.2
 display_name               = Bark Server
 desc                       = Bark 推送通知服务端与本地管理面板，原生运行。支持设备管理、测试推送、请求日志和设备改名，支持扫码添加服务器。
 platform                   = arm
@@ -15,5 +15,5 @@ service_port               = ${wizard_bark_port},${wizard_panel_port}
 checkport                  = true
 ctl_stop                   = true
 disable_authorization_path = true
-changelog                  = 1.0.1：修复 x86 兼容性，管理面板增加登录鉴权，新增 IPv6 监听开关（默认关闭）。
+changelog                  = 1.0.2：管理面板新增修改访问密码功能；优化登录页样式；其余沿袭 1.0.1 的兼容性与安全修复。
 checksum                   = d05b171f4054b65d9393733c7a987039
