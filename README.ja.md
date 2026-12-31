@@ -19,17 +19,31 @@
 
 ## これは何か
 
-[Bark](https://github.com/Finb/Bark) は iOS 向けのプッシュ通知ツールです。iPhone に Bark アプリを入れ、サーバーアドレスとキーを登録すれば、あとはどんなスクリプトからでも HTTP リクエスト 1 本で通知を iPhone に届けられます。
+[Bark](https://github.com/Finb/Bark) は iOS 向けのプッシュ通知ツールです。iPhone に Bark アプリを入れ、サーバーアドレスとキーを登録すれば、あとはどんなスクリプトからでも HTTP リクエスト 1 本で通知を iPhone に届けられます。本プロジェクトはそのサーバーを fnOS ネイティブアプリとしてパッケージしています：
 
-本プロジェクトは、そのサーバーを fnOS アプリの形にまとめたものです：
+- **ネイティブプロセス**：上流の Finb/bark-server `v2.4.1` を同梱（x86 は純静的ビルド・`GOAMD64=v1`、ARM64 は対応アーキテクチャ版）。NAS 上で直接動作し Docker 不要、アプリと一緒に起動
+- **セルフホスト管理パネル**：デバイス・キー・テストプッシュ・ログをすべてブラウザから操作。SSH で設定を書き換える必要なし
+- **QR コードですぐ接続**：パネル上部の QR ボタンでサーバーアドレスを表示し、Bark アプリで読み取るだけ。複数の公開ドメインを切り替え可能
+- **安全なログイン**：パネル画面と API のどちらもアクセスパスワードが必要で、設定ページから変更可能
 
-- **ネイティブプロセス**：bark-server が NAS 上で直接動作。Docker 層なし、アプリ起動時に自動で始まります
-- **管理パネル内蔵**：デバイス・キー・プッシュ・ログをすべてブラウザから操作。SSH で設定を書き換える必要なし
-- **ウィザード付きインストール**：セットアップ時にポート、管理パネルのパスワード、任意の公開ドメインを入力。インストール後は QR コードでスマホと接続
+## スクリーンショット
+
+| デバイス | QR コードで追加 |
+| --- | --- |
+| ![デバイス](assets/screenshot-panel.png) | ![QR コードで追加](assets/screenshot-qr.png) |
+
+| ごみ箱 | 設定 |
+| --- | --- |
+| ![ごみ箱](assets/screenshot-trash.png) | ![設定](assets/screenshot-settings.png) |
+
+| ダークテーマ | モバイル |
+| --- | --- |
+| ![ダークテーマ](assets/screenshot-panel-dark.png) | ![モバイル](assets/screenshot-mobile-panel.png) |
 
 ## 機能
 
 **デバイス管理**
+
 - デバイス（token）単位でまとめて表示。同じデバイスの複数キーを自動的に 1 つにまとめます
 - デバイスの名前変更（ローカル別名。bark.db の token は変更しません）
 - ごみ箱：アプリ側でキーを削除すると削除済みリストに入り、ワンクリックで完全削除
@@ -37,24 +51,35 @@
 - 各キーの登録日時を表示（`YYYY.MM.DD HH:MM`）
 
 **テストプッシュ**
+
 - デバイスを選んでテスト通知を送信。タイトル・本文・グループ・アイコン・サウンド・URL に対応
 - ボタン表記は選択に応じて変化：1 台は「送信」、複数台は「N 台のデバイスに送信」、全選択は「すべてのデバイスに送信」
-- 通知の見た目をリアルタイムにプレビュー（iOS 風）
+- iOS 風の通知プレビューをリアルタイム表示
 
 **QR コードでサーバーを追加**
+
 - パネル上部の QR ボタンで現在のサーバーアドレスの QR コードを表示。Bark アプリで読み取るだけ
 - 複数ドメインに対応：ウィザードでカンマ区切りで複数入力すると、QR ページに `1` `2` `3` の番号ボタンが表示され、選択中のボタンが緑でハイライト、下のアドレスも切り替わります
-- アドレスが 1 つだけのときは番号ボタンは表示されません
+- アドレスが 1 つだけのときは番号ボタンを表示しません
 
 **リクエストログ**
+
 - bark-server のログファイルを直接読み込み、最近のプッシュ／登録リクエストを表示（時刻・メソッド・ステータス・レイテンシ・ルート・パラメータ）
 
-**その他**
+**設定とセキュリティ**
+
+- パネル画面と API のどちらもログインが必要。未ログインのアクセスはログインページへリダイレクト、または 401 を返します
+- 設定ページでアクセスパスワードの変更とログアウトが可能。変更後は再ログインが必要です
+- ログインページにアプリアイコンとブランド情報を表示
+- ライト / ダーク / 自動の 3 テーマ、モバイル対応レイアウト
 - 初回訪問時に Image Server（プッシュ画像ライブラリ）を紹介。閉じるとヘッダーのアイコンに収まり、いつでも再表示可能
-- ライト / ダーク / 自動 の 3 テーマ
-- モバイル対応レイアウト
-- インストールウィザード：ポート + 管理パネルのパスワード + 任意の Cloudflare Tunnel ドメイン（空欄なら LAN アドレスを使用）+ IPv6 リッスン切替（既定はオフ）
-- 管理パネルのログイン保護：パネル画面と API のどちらもパスワードが必要。パスワードはアプリのデータディレクトリに保存されます
+
+**インストールウィザード**
+
+- プッシュポート（既定 `28080`）、管理パネルポート（既定 `28081`）
+- 管理パネルのパスワードを設定（初回インストール時のみ。アップグレードでは既存のパスワードを維持）
+- 任意の公開ドメイン（複数はカンマ区切り、空欄なら LAN アドレスを使用）
+- IPv6 リッスン切替（既定はオフ）
 
 ## アーキテクチャ
 
@@ -64,12 +89,12 @@ Bark App (iPhone)
       ▼
 fnOS アプリ Bark Server
 ┌───────────────────────────────────────────────┐
-│  cmd/main  bark-server とパネルの起動/停止     │
+│  cmd/main  bark-server + パネルの起動/停止     │
 │                                               │
-│  app/bin/bark-server  ← 28080 で待受（変更可） │
+│  app/bin/bark-server  ← 28080 で待受 (変更可)  │
 │        │  bark.db (bbolt)   bark.log          │
 │        ▼                                      │
-│  app/panel/server.py  ← 28081 で待受（変更可） │
+│  app/panel/server.py  ← 28081 で待受 (変更可)  │
 │        ├─ bark.db を読み取り（読み取り専用）   │
 │        ├─ bark.log を読み取り                  │
 │        └─ ローカル /push でテスト通知を送信    │
@@ -80,39 +105,44 @@ fnOS アプリ Bark Server
 
 ```
 .
-├── x86/                    # x86_64 ソース（manifest + cmd + wizard + app + アイコン）
-├── arm/                    # ARM64 ソース（x86 と同期。platform とバイナリのみ差分）
-├── preflight.sh            # ビルド前のセルフチェックスクリプト
+├── x86/                    # x86_64 ソース（manifest + cmd + wizard + config + app + アイコン）
+├── arm/                    # ARM64 ソース（x86 と同期、platform とバイナリのみ差分）
 ├── assets/                 # README 用画像
+├── fetch-deps.sh           # 上流 Finb/bark-server バイナリを取得（x86 / arm）
+├── preflight.sh            # ビルド前セルフチェックスクリプト
 ├── CHANGELOG.md
-├── README.md
-└── README.en.md
+├── README.md               # 简体中文
+├── README.en.md            # English
+├── README.zh-TW.md         # 繁體中文
+└── README.ja.md            # 日本語
 ```
 
 アーキテクチャごとのディレクトリ（`x86/` または `arm/`）：
 
 ```
-x86/
-├── manifest                # fnOS アプリマニフェスト（バージョン・ポート・メンテナ）
-├── ICON.PNG / ICON_256.PNG # デスクトップアイコン（64 / 256、角丸・透過 PNG）
-├── cmd/                    # ライフサイクルスクリプト：start/stop/status、install/upgrade/config コールバック
-├── wizard/                 # インストール / 設定 / アップグレード ウィザード
+x86/（または arm/）
+├── manifest                # fnOS アプリマニフェスト（platform = x86 / arm）
+├── ICON.PNG / ICON_256.PNG # アプリアイコン
+├── cmd/                    # ライフサイクルスクリプト（start / stop / restart / status）
+├── wizard/                 # インストール / 設定 / アップグレードウィザード
 ├── config/                 # 権限とリソース設定
 └── app/
-    ├── bin/bark-server     # 上流 Finb/bark-server のバイナリ
+    ├── bin/                # 上流 bark-server バイナリ（リポジトリには含まず、fetch-deps.sh 参照）
     ├── panel/              # 管理パネル（Python 標準ライブラリ HTTP サーバー + 単一ページ UI）
-    └── ui/                 # デスクトップ UI リソース
+    └── ui/                 # デスクトップ入口リソース
 ```
 
 ## インストール
 
 **アプリセンター**：公開後は「Bark Server」を検索してインストール。
 
-**手動インストール**：[Releases](https://github.com/baozhididi/Bark-Server/releases) からアーキテクチャに合う `.fpk` をダウンロードします。
+**手動インストール**：[Releases](https://github.com/baozhididi/Bark-Server/releases) からアーキテクチャに合うパッケージ（`com.bark.server_1.0.2_x86.fpk` または `com.bark.server_1.0.2_arm.fpk`）をダウンロードし、fnOS アプリセンター → 手動インストール。
 
-1. fnOS アプリセンター → 手動インストール で、ダウンロードした `.fpk` を選択
-2. ウィザードでポート（既定 `28080` プッシュ / `28081` パネル）、管理パネルのパスワード、任意の公開ドメインを入力し、必要なら IPv6 リッスンをオンにします（既定はオフ）
-3. パネルを開き、上部の QR ボタンから Bark アプリでスキャン
+1. ウィザードでプッシュポート（既定 `28080`）、管理パネルポート（既定 `28081`）、管理パネルのパスワード、任意の公開ドメインを入力。必要に応じて IPv6 リッスンを有効化（既定はオフ）
+2. インストール後にパネルを開き、アクセスパスワードでログイン
+3. 上部の QR ボタンを押し、Bark アプリで読み取ってサーバーを追加
+
+> 管理パネルのパスワードは初回インストール時のみ設定します。アップグレードでは変更されません。変更したい場合はログイン後に設定ページから変更してください。
 
 ## 設定
 
@@ -120,58 +150,73 @@ x86/
 | --- | --- | --- |
 | Bark プッシュポート | 28080 | スマホアプリとプッシュリクエストが使うポート |
 | 管理パネルポート | 28081 | ブラウザからパネルを開くポート |
-| 管理パネルのパスワード | インストール時に設定 | パネルへのログインと管理 API の呼び出しに必要 |
-| 公開ドメイン | 空 | QR コードのアドレス生成に使用。複数はカンマ区切り。空なら LAN アドレス |
-| IPv6 リッスン | オフ | オフ：プッシュサービスは IPv4 のみ。オン：IPv6 でもリッスン |
+| 管理パネルのパスワード | インストール時に設定 | パネルへのログインと管理 API の呼び出しに必要。設定ページで変更可能 |
+| 公開ドメイン | 空 | QR コードのアドレス生成に使用。複数はカンマ区切り、空欄なら LAN アドレス |
+| IPv6 リッスン | オフ | オフは IPv4 のみ、オンは IPv6 も待受 |
 
 ポート / IPv6 リッスンの変更：fnOS のアプリ設定からウィザードを再実行（`wizard/config`）。
-パスワードの変更：パネルにログイン後、右上の鍵アイコン（パスワード変更）から変更できます。変更後は再ログインが必要です。
-ドメイン変更：同じ場所、またはパネルの QR ダイアログから直接。
+パスワードの変更：パネル右上の設定 → 「アクセスパスワードを変更」。変更後は再ログインが必要です。
+ドメインの変更：同上、またはパネルの QR ダイアログから直接変更。
 
-## 開発とビルド
+## データの保存先
 
-```bash
-# 1. アーキテクチャのディレクトリを一時フォルダにコピーし、コピー側で編集する（ベースは直接編集しない）
-cp -a x86 /tmp/bark-build
+| 項目 | パス |
+| --- | --- |
+| データディレクトリ（データベース、ログ、設定など） | `/vol1/@appdata/com.bark.server/` |
+| プログラムディレクトリ | `/vol1/@appcenter/com.bark.server/` |
+| データベース（デバイスとキー） | `/vol1/@appdata/com.bark.server/bark.db` |
+| デスクトップ入口 | `/app/com-bark-server` |
+| プッシュポート / パネルポート | `28080` / `28081`（ウィザードで変更可能） |
 
-# 2. セルフチェック（通過が必須）
-./preflight.sh /tmp/bark-build
-
-# 3. 署名してパッケージ
-cd /tmp/bark-build && fnpack build
-
-# 4. 旧版をアンインストール → 新版をインストール → パネルで確認
-```
-
-`preflight.sh` のチェック項目：`__pycache__` / `.pyc`、実行データ（`bark.db`、`settings.json`、`public_domain.conf`、ログなど）、残ったコメント、IP / メール / token などの機密文字列。
-
-## 実行時データ
-
-すべてアプリの `TRIM_PKGVAR` ディレクトリ（`/vol1/@appdata/com.bark.server/`）にあります：
+データディレクトリの主なファイル：
 
 | ファイル | 用途 |
 | --- | --- |
 | `bark.db` | bark-server の bbolt データベース（デバイス + キー） |
 | `bark.log` | bark-server の実行ログ |
-| `panel.log` | パネルのログ |
+| `panel.log` / `panel.pid` | パネルログとプロセス ID |
 | `settings.json` | パネルが保存した公開アドレス（`public_url` / `public_urls`） |
 | `ports.conf` | 保存されたポート |
 | `aliases.json` | デバイスの別名 |
-| `promo_seen` | おすすめダイアログを表示済みかどうか |
 | `panel_password.conf` | 管理パネルのパスワード（権限 600） |
 | `ipv6.conf` | 保存された IPv6 リッスン切替 |
+| `promo_seen` | おすすめダイアログの表示済みフラグ |
+
+これらのデータはソースやリポジトリには含まれません。
+
+## 開発とビルド
+
+リポジトリには上流 bark-server のバイナリが含まれていません。新しい環境ではまず `fetch-deps.sh` で公式リリースを取得します（既定 `v2.4.1`）：
+
+```bash
+# 1. 上流 Finb/bark-server の x86 / arm バイナリを x86/app/bin と arm/app/bin へ取得
+bash fetch-deps.sh          # バージョン指定: bash fetch-deps.sh 2.4.2
+
+# 2. アーキテクチャごとのディレクトリを一時作業ディレクトリにコピー
+cp -a x86 /tmp/bark-build-x86
+cp -a arm /tmp/bark-build-arm
+
+# 3. ビルド前セルフチェック
+./preflight.sh /tmp/bark-build-x86
+./preflight.sh /tmp/bark-build-arm
+
+# 4. パッケージ（fnpack で署名）
+cd /tmp/bark-build-x86 && fnpack build
+cd /tmp/bark-build-arm && fnpack build
+
+# 出力: com.bark.server_1.0.2_x86.fpk / com.bark.server_1.0.2_arm.fpk
+```
+
+`x86_64` と `ARM64` の両方を提供しています（`manifest` の `platform = x86 / arm`）。`fetch-deps.sh` は上流 Finb/bark-server `v2.4.1` の公式バイナリ（x86: `bark-server_linux_amd64`、ARM64: `bark-server_linux_armv8`）をダウンロードします。リリースパッケージ内の x86 バイナリは純静的・`GOAMD64=v1` ビルドで、AVX 非対応 CPU での Illegal instruction を回避しています。`preflight.sh` は `__pycache__` / `.pyc`、実行データ、残ったコメント、プライベート用語リスト（リポジトリ外の `.private-patterns`、`BARK_PATTERNS_FILE` で指定可能）、IP / メール / token 風の文字列をチェックします。
 
 ## 更新履歴
 
-[CHANGELOG.md](CHANGELOG.md) を参照。
+[CHANGELOG.md](CHANGELOG.md) を参照してください。
 
-## 謝辞
+## クレジットと免責
 
-- [Finb/bark-server](https://github.com/Finb/bark-server)：サーバー本体
+- [Finb/bark-server](https://github.com/Finb/bark-server)：プッシュサーバー
 - [Finb/Bark](https://github.com/Finb/Bark)：iOS クライアント
 - [node-qrcode](https://github.com/soldair/node-qrcode)：QR コード生成（パネルに同梱）
-- FPK 仕様とパッケージツールを提供する fnOS アプリセンター
-
-## 関連
-
-- Image Server：プッシュ用画像ライブラリ（パネル内で併用を推奨）
+- Bark のサーバー・クライアントおよび関連商標は各作者に帰属します。本プロジェクトはサードパーティによる fnOS ネイティブパッケージとセルフホスト管理パネルであり、上流作者とは関係ありません
+- リポジトリ：[github.com/baozhididi/Bark-Server](https://github.com/baozhididi/Bark-Server)

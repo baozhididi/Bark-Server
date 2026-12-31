@@ -2,10 +2,18 @@
 __pycache__/
 *.pyc
 *.log
+*.sock
+*.pid
 bark.db
 settings.json
 public_domain.conf
 ports.conf
 aliases.json
 promo_seen
+panel_password.conf
+ipv6.conf
 .private-patterns
+
+# 上游二进制不入库（见 fetch-deps.sh）
+x86/app/bin/bark-server
+arm/app/bin/bark-server

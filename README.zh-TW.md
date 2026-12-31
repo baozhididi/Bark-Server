@@ -19,17 +19,31 @@
 
 ## 這是什麼
 
-[Bark](https://github.com/Finb/Bark) 是一款 iOS 推送通知工具：手機安裝 Bark App，填入伺服器位址與金鑰，之後任何腳本都能用一行 HTTP 請求把通知推到你的 iPhone。
+[Bark](https://github.com/Finb/Bark) 是一款 iOS 推送通知工具：手機安裝 Bark App，填入伺服器位址與金鑰，之後任何腳本都能用一行 HTTP 請求把通知推到你的 iPhone。本專案把 Bark 伺服器做成 fnOS 的原生應用形態：
 
-本專案把這個伺服器做成 fnOS 的應用形態：
+- **原生行程**：內建上游 Finb/bark-server `v2.4.1`（x86 純靜態、`GOAMD64=v1`；ARM64 使用對應架構建置），直接跑在 NAS 上，沒有 Docker 層，開機隨應用自啟
+- **自託管面板**：裝置、金鑰、測試推送、請求日誌全在網頁裡操作，不用 SSH 改設定
+- **掃碼即用**：面板頂部 QR Code 按鈕，Bark App 掃一下就能新增伺服器；支援多個公網網域切換
+- **安全登入**：管理面板頁面與介面都需要存取密碼，支援在設定頁修改密碼
 
-- **原生行程**：bark-server 直接跑在 NAS 上，沒有 Docker 層，開機隨應用自動啟動
-- **內建面板**：裝置、金鑰、推送、日誌都在網頁裡點，不用 SSH 改設定
-- **精靈安裝**：安裝時填埠號、設定管理面板密碼、可選公網網域，裝完就能掃碼連手機
+## 介面預覽
+
+| 裝置面板 | 掃碼新增 |
+| --- | --- |
+| ![裝置面板](assets/screenshot-panel.png) | ![掃碼新增](assets/screenshot-qr.png) |
+
+| 資源回收筒 | 設定 |
+| --- | --- |
+| ![資源回收筒](assets/screenshot-trash.png) | ![設定](assets/screenshot-settings.png) |
+
+| 夜間模式 | 手機端 |
+| --- | --- |
+| ![夜間模式](assets/screenshot-panel-dark.png) | ![手機端](assets/screenshot-mobile-panel.png) |
 
 ## 功能特色
 
 **裝置管理**
+
 - 依裝置（token）彙整顯示，同一個裝置的多個 key 自動歸在一起
 - 裝置改名（本機別名，不動 bark.db 裡的 token）
 - 資源回收筒：手機端刪除金鑰後進入已刪除清單，可一鍵清空（真的刪除記錄）
@@ -37,24 +51,35 @@
 - 顯示每個金鑰的註冊時間（`YYYY.MM.DD HH:MM`）
 
 **測試推送**
+
 - 勾選裝置即可發送測試通知，支援標題、內文、群組、圖示、聲音、跳轉 URL
 - 按鈕文字跟著選擇變化：單台「發送」、多台「發送到 N 台裝置」、全選「發送全部裝置」
 - 即時預覽通知樣式（iOS 風格）
 
 **掃碼新增伺服器**
+
 - 面板頂部的 QR Code 按鈕，彈出目前伺服器位址的 QR Code，Bark App 掃一下就能連上
 - 支援多個網域：精靈裡用英文逗號隔開填多個，QR Code 頁面出現 `1` `2` `3` 編號按鈕，選中的綠色高亮，下面的位址跟著切換
 - 只有一個位址時不顯示編號按鈕
 
 **請求日誌**
-- 直接讀 bark-server 日誌檔，顯示最近的推送／註冊請求（時間、方法、狀態、耗時、路由、參數）
 
-**其他**
+- 直接讀取 bark-server 日誌檔，顯示最近的推送 / 註冊請求（時間、方法、狀態、耗時、路由、參數）
+
+**設定與安全**
+
+- 管理面板頁面與介面均需登入，未登入存取會跳轉登入頁或回傳 401
+- 設定頁支援修改存取密碼與登出；修改後需重新登入
+- 登入頁帶應用圖示與品牌資訊
+- 日間 / 夜間 / 自動三態主題，行動裝置自適應
 - 首次進入推薦搭配 Image Server（推送圖庫），關閉後收進頂欄圖示，可隨時點開
-- 日間 / 夜間 / 自動 三態主題
-- 行動裝置自適應
-- 安裝精靈：埠號 + 管理面板密碼 + 可選 Cloudflare Tunnel 網域（留空走區網位址）+ IPv6 監聽開關（預設關閉）
-- 管理面板登入保護：面板頁面與介面都需要先輸入密碼；密碼保存在應用資料目錄
+
+**安裝精靈**
+
+- 推送埠號（預設 `28080`）、管理面板埠號（預設 `28081`）
+- 設定管理面板密碼（僅首次安裝設定，升級時密碼保持不變）
+- 可選公網網域（多個用英文逗號隔開；留空走區網位址）
+- IPv6 監聽開關（預設關閉）
 
 ## 架構
 
@@ -72,7 +97,7 @@ fnOS 應用 Bark Server
 │  app/panel/server.py  ← 監聽 28081 (可改)      │
 │        ├─ 讀 bark.db（唯讀解析）               │
 │        ├─ 讀 bark.log                          │
-│        └─ 呼叫本機 /push 發測試通知             │
+│        └─ 呼叫本機 /push 發測試通知            │
 └───────────────────────────────────────────────┘
 ```
 
@@ -80,98 +105,118 @@ fnOS 應用 Bark Server
 
 ```
 .
-├── x86/                    # x86_64 原始碼（manifest + cmd + wizard + app + 圖示）
-├── arm/                    # ARM64 原始碼（與 x86 同步，僅 platform 與二進位檔不同）
+├── x86/                    # x86_64 原始碼（manifest + cmd + wizard + config + app + 圖示）
+├── arm/                    # ARM64 原始碼（與 x86 同步，僅 platform 與二進位不同）
+├── assets/                 # README 圖片
+├── fetch-deps.sh           # 下載上游 Finb/bark-server 二進位（x86 / arm）
 ├── preflight.sh            # 建置前自我檢查腳本
-├── assets/                 # README 用圖
 ├── CHANGELOG.md
-├── README.md
-└── README.en.md
+├── README.md               # 简体中文
+├── README.en.md            # English
+├── README.zh-TW.md         # 繁體中文
+└── README.ja.md            # 日本語
 ```
 
 單一架構目錄（`x86/` 或 `arm/`）：
 
 ```
-x86/
-├── manifest                # fnOS 應用清單（版本、埠號、維護者）
-├── ICON.PNG / ICON_256.PNG # 桌面圖示（64 / 256，圓角透明 PNG）
-├── cmd/                    # 生命週期腳本：start/stop/status、install/upgrade/config 回呼
-├── wizard/                 # 安裝 / 設定 / 升級 精靈
+x86/（或 arm/）
+├── manifest                # fnOS 應用清單（platform = x86 / arm）
+├── ICON.PNG / ICON_256.PNG # 應用圖示
+├── cmd/                    # 生命週期腳本（start / stop / restart / status）
+├── wizard/                 # 安裝 / 設定 / 升級精靈
 ├── config/                 # 權限與資源設定
 └── app/
-    ├── bin/bark-server     # 上游 Finb/bark-server 二進位檔
+    ├── bin/                # 上游 bark-server 二進位（不隨倉庫提供，見 fetch-deps.sh）
     ├── panel/              # 管理面板（Python 標準函式庫 HTTP 服務 + 單頁 UI）
-    └── ui/                 # 桌面 UI 資源
+    └── ui/                 # 桌面入口資源
 ```
 
 ## 安裝
 
 **應用中心**：上架後直接搜尋「Bark Server」安裝。
 
-**手動安裝**：先從 [Releases](https://github.com/baozhididi/Bark-Server/releases) 下載對應架構的 `.fpk`。
+**手動安裝**：從 [Releases](https://github.com/baozhididi/Bark-Server/releases) 下載對應架構的安裝包（`com.bark.server_1.0.2_x86.fpk` 或 `com.bark.server_1.0.2_arm.fpk`），在 fnOS 應用中心 → 手動安裝。
 
-1. 在 fnOS 應用中心 → 手動安裝，選擇下載好的 `.fpk`
-2. 精靈填埠號（預設 `28080` 推送 / `28081` 面板）、設定管理面板密碼、填寫可選的公網網域；需要時開啟 IPv6 監聽（預設關閉）
-3. 裝完開啟面板，點頂部 QR Code，用 Bark App 掃碼
+1. 在精靈填寫推送埠號（預設 `28080`）、管理面板埠號（預設 `28081`），設定管理面板密碼，填寫可選的公網網域；需要時開啟 IPv6 監聽（預設關閉）
+2. 裝完開啟面板，輸入存取密碼登入
+3. 點頂部 QR Code 按鈕，用 Bark App 掃碼新增伺服器
+
+> 管理面板密碼只在首次安裝時設定；升級時密碼保持不變，如需修改請登入面板後在設定頁修改。
 
 ## 設定
 
 | 項目 | 預設 | 說明 |
 | --- | --- | --- |
 | Bark 推送埠號 | 28080 | 手機 App 與推送請求存取的埠號 |
-| 管理面板埠號 | 28081 | 瀏覽器開啟面板的埠號 |
-| 管理面板密碼 | 安裝時設定 | 登入面板與呼叫管理介面都需要密碼 |
+| 管理面板埠號 | 28081 | 瀏覽器存取面板的埠號 |
+| 管理面板密碼 | 安裝時設定 | 登入面板與呼叫管理介面都需要密碼；可在設定頁修改 |
 | 公網網域 | 空 | 用於產生掃碼位址；多個用英文逗號隔開；留空用區網位址 |
 | IPv6 監聽 | 關閉 | 關閉時推送服務只監聽 IPv4；開啟後同時監聽 IPv6 |
 
-改埠號 / IPv6 監聽：在 fnOS 應用設定裡重新走一遍精靈（`wizard/config`）。
-改密碼：登入面板後，點選右上角的「修改存取密碼」（鑰匙圖示）即可修改，修改後需重新登入。
-改網域：同上，或在面板 QR Code 視窗裡直接改。
+修改埠號 / IPv6 監聽：在 fnOS 應用設定裡重新走一遍精靈（`wizard/config`）。
+修改密碼：登入面板 → 右上角設定 → 「修改存取密碼」，修改後需重新登入。
+修改網域：同上，或在面板 QR Code 視窗裡直接修改。
 
-## 開發與建置
+## 資料位置
 
-```bash
-# 1. 複製一個架構目錄到暫存目錄，在副本裡改，不要直接改基準
-cp -a x86 /tmp/bark-build
+| 內容 | 路徑 |
+| --- | --- |
+| 資料目錄（資料庫、日誌、設定等） | `/vol1/@appdata/com.bark.server/` |
+| 程式目錄 | `/vol1/@appcenter/com.bark.server/` |
+| 資料庫（裝置與金鑰） | `/vol1/@appdata/com.bark.server/bark.db` |
+| 桌面存取入口 | `/app/com-bark-server` |
+| 推送埠號 / 面板埠號 | `28080` / `28081`（安裝 / 設定精靈可改） |
 
-# 2. 自我檢查（必須通過）
-./preflight.sh /tmp/bark-build
-
-# 3. 簽章打包
-cd /tmp/bark-build && fnpack build
-
-# 4. 移除舊版 → 安裝新版 → 開啟面板驗證
-```
-
-`preflight.sh` 檢查：`__pycache__` / `.pyc`、執行資料（`bark.db`、`settings.json`、`public_domain.conf`、日誌等）、殘留註解，以及 IP / 信箱 / token 類敏感字串。
-
-## 執行期資料
-
-都在應用的 `TRIM_PKGVAR` 目錄（`/vol1/@appdata/com.bark.server/`）：
+資料目錄中的主要檔案：
 
 | 檔案 | 用途 |
 | --- | --- |
 | `bark.db` | bark-server 的 bbolt 資料庫（裝置 + 金鑰） |
 | `bark.log` | bark-server 執行日誌 |
-| `panel.log` | 面板日誌 |
+| `panel.log` / `panel.pid` | 面板日誌與行程編號 |
 | `settings.json` | 面板儲存的公網位址（`public_url` / `public_urls`） |
 | `ports.conf` | 儲存的埠號 |
 | `aliases.json` | 裝置別名 |
-| `promo_seen` | 推薦視窗是否看過 |
 | `panel_password.conf` | 管理面板密碼（權限 600） |
-| `ipv6.conf` | 保存的 IPv6 監聽開關 |
+| `ipv6.conf` | 儲存的 IPv6 監聽開關 |
+| `promo_seen` | 推薦視窗是否看過 |
+
+原始碼與倉庫裡不會包含這些資料。
+
+## 開發與建置
+
+倉庫不包含上游 bark-server 二進位，新環境先執行 `fetch-deps.sh` 下載官方發行包（預設 `v2.4.1`）：
+
+```bash
+# 1. 下載上游 Finb/bark-server 的 x86 / arm 二進位到 x86/app/bin 與 arm/app/bin
+bash fetch-deps.sh          # 可指定版本：bash fetch-deps.sh 2.4.2
+
+# 2. 複製對應架構目錄到暫存工作目錄
+cp -a x86 /tmp/bark-build-x86
+cp -a arm /tmp/bark-build-arm
+
+# 3. 執行建置前自我檢查
+./preflight.sh /tmp/bark-build-x86
+./preflight.sh /tmp/bark-build-arm
+
+# 4. 打包（由 fnpack 簽章）
+cd /tmp/bark-build-x86 && fnpack build
+cd /tmp/bark-build-arm && fnpack build
+
+# 產物命名：com.bark.server_1.0.2_x86.fpk / com.bark.server_1.0.2_arm.fpk
+```
+
+同時提供 `x86_64` 與 `ARM64` 兩種架構（`manifest` 中 `platform = x86 / arm`）。`fetch-deps.sh` 預設下載上游 Finb/bark-server `v2.4.1` 官方發行二進位（x86：`bark-server_linux_amd64`，ARM64：`bark-server_linux_armv8`）；發佈包內的 x86 二進位為純靜態、`GOAMD64=v1` 建置，避免在不支援 AVX 的裝置上觸發 Illegal instruction。`preflight.sh` 檢查 `__pycache__` / `.pyc`、執行資料、殘留註解，以及個人資訊詞表（詞表放在倉庫外的 `.private-patterns`，可用 `BARK_PATTERNS_FILE` 指定，不進倉庫），並偵測 IP / 信箱 / token 類敏感字串。
 
 ## 更新日誌
 
 見 [CHANGELOG.md](CHANGELOG.md)。
 
-## 致謝
+## 致謝與聲明
 
-- [Finb/bark-server](https://github.com/Finb/bark-server)：伺服器
+- [Finb/bark-server](https://github.com/Finb/bark-server)：推送伺服器
 - [Finb/Bark](https://github.com/Finb/Bark)：iOS 用戶端
 - [node-qrcode](https://github.com/soldair/node-qrcode)：QR Code 產生（面板內建）
-- fnOS 應用中心提供的 FPK 規範與打包工具
-
-## 相關
-
-- Image Server：推送圖庫（面板內推薦搭配使用）
+- Bark 伺服器、用戶端及相關商標歸各自作者所有；本專案為第三方 fnOS 原生打包與自託管管理面板，與上游作者無隸屬關係
+- 專案倉庫：[github.com/baozhididi/Bark-Server](https://github.com/baozhididi/Bark-Server)
