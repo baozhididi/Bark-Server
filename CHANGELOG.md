@@ -6,6 +6,7 @@
 
 - 修复 x86 构建兼容性：bark-server 使用纯静态构建（CGO 关闭、GOAMD64=v1），避免在不支持 AVX 的 x86 设备上触发 Illegal instruction
 - 同时提供 x86_64 与 ARM64 安装包（上游 bark-server `v2.4.1`）
+- 应用中心与界面图标（`ICON.PNG`、`ICON_256.PNG`、`icon_64.png`、`icon_256.png`）统一升级为 1024×1024 高清版本，修复手机端图标模糊
 
 ### 管理面板与安全
 

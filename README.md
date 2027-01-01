@@ -82,6 +82,10 @@
 - 可选公网域名（多个用英文逗号隔开；留空走局域网地址）
 - IPv6 监听开关（默认关闭）
 
+**应用图标**
+
+- 应用中心与桌面图标（`ICON.PNG`、`ICON_256.PNG`、`icon_64.png`、`icon_256.png`）统一为 1024×1024 高清 PNG，桌面端与手机端显示清晰，修复手机端图标模糊
+
 ## 架构
 
 ```
@@ -108,7 +112,7 @@ fnOS 应用 Bark Server
 .
 ├── x86/                    # x86_64 源码（manifest + cmd + wizard + config + app + 图标）
 ├── arm/                    # ARM64 源码（与 x86 同步，仅 platform 与二进制不同）
-├── assets/                 # README 图片
+├── assets/                 # README 图片（icon.png 为 1024×1024 高清应用图标）
 ├── fetch-deps.sh           # 下载上游 Finb/bark-server 二进制（x86 / arm）
 ├── preflight.sh            # 构建前自检脚本
 ├── CHANGELOG.md
@@ -123,14 +127,14 @@ fnOS 应用 Bark Server
 ```
 x86/（或 arm/）
 ├── manifest                # fnOS 应用清单（platform = x86 / arm）
-├── ICON.PNG / ICON_256.PNG # 应用图标
+├── ICON.PNG / ICON_256.PNG # 应用图标（1024×1024 高清）
 ├── cmd/                    # 生命周期脚本（start / stop / restart / status）
 ├── wizard/                 # 安装 / 配置 / 升级向导
 ├── config/                 # 权限与资源配置
 └── app/
     ├── bin/                # 上游 bark-server 二进制（不随仓库提供，见 fetch-deps.sh）
     ├── panel/              # 管理面板（Python 标准库 HTTP 服务 + 单页 UI）
-    └── ui/                 # 桌面入口资源
+    └── ui/                 # 桌面入口资源（images/ 图标同为 1024×1024 高清）
 ```
 
 ## 安装

@@ -82,6 +82,10 @@
 - 任意の公開ドメイン（複数はカンマ区切り、空欄なら LAN アドレスを使用）
 - IPv6 リッスン切替（既定はオフ）
 
+**アプリアイコン**
+
+- アプリセンターとデスクトップのアイコン（`ICON.PNG`、`ICON_256.PNG`、`icon_64.png`、`icon_256.png`）をすべて 1024×1024 の高解像度 PNG に統一。デスクトップでもモバイルでも鮮明に表示され、スマホでのアイコンぼやけを解消
+
 ## アーキテクチャ
 
 ```
@@ -108,7 +112,7 @@ fnOS アプリ Bark Server
 .
 ├── x86/                    # x86_64 ソース（manifest + cmd + wizard + config + app + アイコン）
 ├── arm/                    # ARM64 ソース（x86 と同期、platform とバイナリのみ差分）
-├── assets/                 # README 用画像
+├── assets/                 # README 用画像（icon.png は 1024×1024 の高解像度アプリアイコン）
 ├── fetch-deps.sh           # 上流 Finb/bark-server バイナリを取得（x86 / arm）
 ├── preflight.sh            # ビルド前セルフチェックスクリプト
 ├── CHANGELOG.md
@@ -123,14 +127,14 @@ fnOS アプリ Bark Server
 ```
 x86/（または arm/）
 ├── manifest                # fnOS アプリマニフェスト（platform = x86 / arm）
-├── ICON.PNG / ICON_256.PNG # アプリアイコン
+├── ICON.PNG / ICON_256.PNG # アプリアイコン（1024×1024 高解像度）
 ├── cmd/                    # ライフサイクルスクリプト（start / stop / restart / status）
 ├── wizard/                 # インストール / 設定 / アップグレードウィザード
 ├── config/                 # 権限とリソース設定
 └── app/
     ├── bin/                # 上流 bark-server バイナリ（リポジトリには含まず、fetch-deps.sh 参照）
     ├── panel/              # 管理パネル（Python 標準ライブラリ HTTP サーバー + 単一ページ UI）
-    └── ui/                 # デスクトップ入口リソース
+    └── ui/                 # デスクトップ入口リソース（images/ のアイコンも 1024×1024 高解像度）
 ```
 
 ## インストール

@@ -82,6 +82,10 @@
 - Optional public domains (comma-separated; empty uses the LAN address)
 - IPv6 listening switch (off by default)
 
+**App icon**
+
+- App Center and desktop icons (`ICON.PNG`, `ICON_256.PNG`, `icon_64.png`, `icon_256.png`) are all 1024×1024 high-resolution PNGs, crisp on desktop and mobile and fixing blurry icons on phones
+
 ## Architecture
 
 ```
@@ -108,7 +112,7 @@ fnOS app Bark Server
 .
 ├── x86/                    # x86_64 source (manifest + cmd + wizard + config + app + icons)
 ├── arm/                    # ARM64 source (synced with x86; only platform and binary differ)
-├── assets/                 # README images
+├── assets/                 # README images (icon.png is the 1024×1024 app icon)
 ├── fetch-deps.sh           # download upstream Finb/bark-server binaries (x86 / arm)
 ├── preflight.sh            # pre-build self-check script
 ├── CHANGELOG.md
@@ -123,14 +127,14 @@ One architecture directory (`x86/` or `arm/`):
 ```
 x86/ (or arm/)
 ├── manifest                # fnOS app manifest (platform = x86 / arm)
-├── ICON.PNG / ICON_256.PNG # app icons
+├── ICON.PNG / ICON_256.PNG # app icons (1024×1024 high-resolution)
 ├── cmd/                    # lifecycle scripts (start / stop / restart / status)
 ├── wizard/                 # install / config / upgrade wizards
 ├── config/                 # privilege and resource config
 └── app/
     ├── bin/                # upstream bark-server binary (not in repo; see fetch-deps.sh)
     ├── panel/              # admin panel (Python stdlib HTTP server + single-page UI)
-    └── ui/                 # desktop entry assets
+    └── ui/                 # desktop entry assets (images/ icons are 1024×1024 too)
 ```
 
 ## Installation
