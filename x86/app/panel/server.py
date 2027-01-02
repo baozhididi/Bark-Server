@@ -988,16 +988,17 @@ class Handler(BaseHTTPRequestHandler):
                 st = get_mcp_state()
                 prefix = (CONF.get("prefix") or "").rstrip("/")
                 urls = CONF.get("public_urls") or []
-                if urls:
-                    native_base = urls[0].rstrip("/") + "/mcp"
-                else:
-                    native_base = "http://" + (lan_ip() or "127.0.0.1") + ":" + \
-                        (CONF.get("bark_port") or "28080") + "/mcp"
+                lan_base = "http://" + (lan_ip() or "127.0.0.1") + ":" + \
+                    (CONF.get("bark_port") or "28080") + "/mcp"
+                public_bases = [u.rstrip("/") + "/mcp" for u in urls if u]
+                native_base = public_bases[0] if public_bases else lan_base
                 return self._send(200, {
                     "enabled": bool(st.get("enabled")),
                     "token": st.get("token") or "",
                     "path": prefix + "/mcp",
                     "native_mcp_base": native_base,
+                    "native_mcp_lan": lan_base,
+                    "native_mcp_publics": public_bases,
                     "tools": [t["name"] for t in MCP_TOOLS],
                     "version": CONF.get("app_version") or "",
                 })

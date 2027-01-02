@@ -7,7 +7,7 @@
 - 新增面板 MCP 服务（Streamable HTTP，端点 `/mcp`，与应用面板同端口）：供 Claude、OpenCode、Cherry Studio 等 Agent 调用
 - 提供 5 个工具：`list_devices`（设备与完整 key）、`send_push`（单发/多设备，支持标题、正文、Markdown、图片、分组、声音、级别、角标、音量、TTL 等）、`get_push_logs`、`rename_device`、`get_server_status`
 - MCP 访问令牌自动生成（保存在数据目录 `mcp.json`，权限 600），设置页可开启/关闭服务、显示/复制令牌、重新生成令牌；未带有效令牌返回 401
-- 设置页新增「MCP 服务」卡片，展示面板 MCP 地址/令牌与 Bark 原生 MCP 地址；设备密钥弹窗新增「复制 MCP 地址」（`/mcp/<device_key>`）
+- 设置页新增「MCP 服务」卡片，展示面板 MCP 地址/令牌，以及 Bark 原生 MCP 的内网地址与已配置的公网地址（支持多个域名）；设备密钥弹窗新增「复制 MCP 地址」（`/mcp/<device_key>`）
 - 兼容 MCP 协议版本 `2024-11-05` / `2025-03-26` / `2025-06-18`；无状态 JSON 响应，无需 SSE 长连接
 
 ### 其他

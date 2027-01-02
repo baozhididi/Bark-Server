@@ -183,13 +183,17 @@
         </div>
       </div>
       <div class="row-tip" style="margin-top:0">在 Agent 的 MCP 设置中选 Streamable HTTP，填入上面的地址，并添加请求头 <code>Authorization: Bearer 你的令牌</code>。可用工具：<code>list_devices</code>、<code>send_push</code>、<code>get_push_logs</code>、<code>rename_device</code>、<code>get_server_status</code>。</div>
-      <div style="border-top:1px solid var(--line2);padding-top:11px">
-        <label class="f" for="mcpNativeUrl">Bark 原生 MCP（仅发送通知，无需令牌）</label>
-        <div class="mrow">
-          <input type="text" id="mcpNativeUrl" class="mono" readonly>
-          <button class="mini" id="mcpCopyNative" type="button">复制</button>
+      <div style="border-top:1px solid var(--line2);padding-top:11px;display:flex;flex-direction:column;gap:10px">
+        <div class="row-k" style="margin-top:0">Bark 原生 MCP（仅发送通知，无需令牌）</div>
+        <div>
+          <label class="f" for="mcpNativeLan">内网地址</label>
+          <div class="mrow">
+            <input type="text" id="mcpNativeLan" class="mono" readonly>
+            <button class="mini" id="mcpCopyNativeLan" type="button">复制</button>
+          </div>
         </div>
-        <div class="row-tip" style="margin-top:6px">Bark 引擎自带，仅提供 <code>notify</code> 工具，适合通过公网域名给外部 Agent 使用。地址末尾加上 <code>/&lt;device_key&gt;</code> 即可固定设备，也可在设备列表点「N 个 key」复制带 key 的专属 MCP 地址。</div>
+        <div id="mcpNativePublics"></div>
+        <div class="row-tip" style="margin-top:0">Bark 引擎自带，仅提供 <code>notify</code> 工具，适合通过公网域名给外部 Agent 使用。地址末尾加上 <code>/&lt;device_key&gt;</code> 即可固定设备，也可在设备列表点「N 个 key」复制带 key 的专属 MCP 地址。</div>
       </div>
     </div>
   </div>
@@ -207,6 +211,7 @@
 
 <script>
 const $ = s => document.querySelector(s);
+const escAttr = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const THEME_KEY = "bark-theme";
 const mq = window.matchMedia("(prefers-color-scheme: dark)");
 const SUN_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l1.4 1.4"/></svg>';
@@ -313,7 +318,27 @@ async function loadMcp(){
     $("#mcpEnabled").checked = on;
     $("#mcpEnabledTxt").textContent = on ? "已启用" : "已停用";
     $("#mcpUrl").value = location.origin + d.path;
-    $("#mcpNativeUrl").value = d.native_mcp_base || "";
+    $("#mcpNativeLan").value = d.native_mcp_lan || "";
+    const publics = Array.isArray(d.native_mcp_publics) ? d.native_mcp_publics.filter(Boolean) : [];
+    const pubBox = $("#mcpNativePublics");
+    if(publics.length){
+      pubBox.className = "";
+      pubBox.style.cssText = "display:flex;flex-direction:column;gap:10px";
+      pubBox.innerHTML = publics.map((u, i) => `<div>
+        <label class="f">公网地址${publics.length > 1 ? " " + (i + 1) : ""}</label>
+        <div class="mrow">
+          <input type="text" class="mono" readonly value="${escAttr(u)}">
+          <button class="mini" type="button" data-copy-mcp="${escAttr(u)}">复制</button>
+        </div>
+      </div>`).join("");
+      pubBox.querySelectorAll("[data-copy-mcp]").forEach(b => b.onclick = () => {
+        copyText(b.dataset.copyMcp).then(() => toast("已复制公网 MCP 地址")).catch(() => toast("复制失败"));
+      });
+    } else {
+      pubBox.className = "row-tip";
+      pubBox.style.cssText = "margin-top:0";
+      pubBox.textContent = "未配置公网域名；在安装向导或二维码弹窗中填写域名后，这里会显示公网 MCP 地址。";
+    }
     $("#mcpToken").value = d.token || "";
     $("#mcpToken").type = "password";
     $("#mcpEye").textContent = "显示";
@@ -345,8 +370,8 @@ $("#mcpCopyUrl").onclick = () => {
 $("#mcpCopyToken").onclick = () => {
   copyText($("#mcpToken").value).then(() => toast("已复制访问令牌")).catch(() => toast("复制失败"));
 };
-$("#mcpCopyNative").onclick = () => {
-  copyText($("#mcpNativeUrl").value).then(() => toast("已复制原生 MCP 地址")).catch(() => toast("复制失败"));
+$("#mcpCopyNativeLan").onclick = () => {
+  copyText($("#mcpNativeLan").value).then(() => toast("已复制内网 MCP 地址")).catch(() => toast("复制失败"));
 };
 $("#mcpRegen").onclick = async () => {
   if(!confirm("重新生成后旧令牌会立即失效，已配置的 Agent 需要更新令牌。继续吗？")) return;
