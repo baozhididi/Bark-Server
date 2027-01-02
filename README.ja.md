@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/fnOS-App-0ea5e9?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/platform-x86__64%20%7C%20ARM64-22c55e?style=flat-square" alt="platform">
-  <img src="https://img.shields.io/badge/version-1.0.2-34d399?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.3-34d399?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
@@ -25,6 +25,7 @@
 - **セルフホスト管理パネル**：デバイス・キー・テストプッシュ・ログをすべてブラウザから操作。SSH で設定を書き換える必要なし
 - **QR コードですぐ接続**：パネル上部の QR ボタンでサーバーアドレスを表示し、Bark アプリで読み取るだけ。複数の公開ドメインを切り替え可能
 - **安全なログイン**：パネル画面と API のどちらもアクセスパスワードが必要で、設定ページから変更可能
+- **MCP 連携**：パネル内蔵の MCP サービス（Streamable HTTP + アクセストークン）で、Claude、OpenCode、Cherry Studio などの Agent からデバイス一覧・プッシュ送信・ログ確認が可能。Bark ネイティブの `/mcp` にも対応
 
 ## スクリーンショット
 
@@ -72,8 +73,29 @@
 - パネル画面と API のどちらもログインが必要。未ログインのアクセスはログインページへリダイレクト、または 401 を返します
 - 設定ページでアクセスパスワードの変更とログアウトが可能。変更後は再ログインが必要です
 - ログインページにアプリアイコンとブランド情報を表示
-- ライト / ダーク / 自動の 3 テーマ、モバイル対応レイアウト
+- ライト / ダークを 1 つのボタンで切替（既定はシステムに追従）、モバイル対応レイアウト
 - 初回訪問時に Image Server（プッシュ画像ライブラリ）を紹介。閉じるとヘッダーのアイコンに収まり、いつでも再表示可能
+
+**MCP / Agent 連携**
+
+- パネル MCP サービス：設定ページでオン・オフとアクセストークンを管理（ランダム生成・再生成可）。トークンなしのリクエストは 401
+- エンドポイント：`http(s)://<パネルアドレス>/app/com-bark-server/mcp`、ヘッダー `Authorization: Bearer <トークン>`
+- ツール：`list_devices`（デバイスと完全な key）、`send_push`（単一・複数デバイス対応。タイトル、本文、Markdown、画像、グループ、サウンド、レベル、バッジ、音量など）、`get_push_logs`、`rename_device`、`get_server_status`
+- トランスポート：Streamable HTTP（ステートレス JSON 応答）、MCP `2024-11-05` / `2025-03-26` / `2025-06-18` 対応
+- Bark ネイティブ MCP：プッシュポートの `/mcp` と `/mcp/<device_key>`（`notify` ツールのみ、トークン不要、公開ドメイン向け）。デバイスキー画面の「MCP アドレスをコピー」で key 付き専用 URL を取得可能
+- 例（OpenCode。URL とトークンはパネルの「設定 → MCP サービス」からコピー）：
+
+```json
+{
+  "mcp": {
+    "bark": {
+      "type": "remote",
+      "url": "http://<NAS-IP>:28081/app/com-bark-server/mcp",
+      "headers": { "Authorization": "Bearer <トークン>" }
+    }
+  }
+}
+```
 
 **インストールウィザード**
 
@@ -102,7 +124,8 @@ fnOS アプリ Bark Server
 │  app/panel/server.py  ← 28081 で待受 (変更可)  │
 │        ├─ bark.db を読み取り（読み取り専用）   │
 │        ├─ bark.log を読み取り                  │
-│        └─ ローカル /push でテスト通知を送信    │
+│        ├─ ローカル /push でテスト通知を送信    │
+│        └─ MCP サービス /mcp（Bearer トークン） │
 └───────────────────────────────────────────────┘
 ```
 
@@ -141,7 +164,7 @@ x86/（または arm/）
 
 **アプリセンター**：公開後は「Bark Server」を検索してインストール。
 
-**手動インストール**：[Releases](https://github.com/baozhididi/Bark-Server/releases) からアーキテクチャに合うパッケージ（`com.bark.server_1.0.2_x86.fpk` または `com.bark.server_1.0.2_arm.fpk`）をダウンロードし、fnOS アプリセンター → 手動インストール。
+**手動インストール**：[Releases](https://github.com/baozhididi/Bark-Server/releases) からアーキテクチャに合うパッケージ（`com.bark.server_1.0.3_x86.fpk` または `com.bark.server_1.0.3_arm.fpk`）をダウンロードし、fnOS アプリセンター → 手動インストール。
 
 1. ウィザードでプッシュポート（既定 `28080`）、管理パネルポート（既定 `28081`）、管理パネルのパスワード、任意の公開ドメインを入力。必要に応じて IPv6 リッスンを有効化（既定はオフ）
 2. インストール後にパネルを開き、アクセスパスワードでログイン
@@ -158,6 +181,7 @@ x86/（または arm/）
 | 管理パネルのパスワード | インストール時に設定 | パネルへのログインと管理 API の呼び出しに必要。設定ページで変更可能 |
 | 公開ドメイン | 空 | QR コードのアドレス生成に使用。複数はカンマ区切り、空欄なら LAN アドレス |
 | IPv6 リッスン | オフ | オフは IPv4 のみ、オンは IPv6 も待受 |
+| MCP サービス | オン | パネル MCP はランダムなアクセストークン付き。設定ページで無効化・再生成可能。Bark ネイティブ `/mcp` はトークン不要 |
 
 ポート / IPv6 リッスンの変更：fnOS のアプリ設定からウィザードを再実行（`wizard/config`）。
 パスワードの変更：パネル右上の設定 → 「アクセスパスワードを変更」。変更後は再ログインが必要です。
@@ -184,6 +208,7 @@ x86/（または arm/）
 | `ports.conf` | 保存されたポート |
 | `aliases.json` | デバイスの別名 |
 | `panel_password.conf` | 管理パネルのパスワード（権限 600） |
+| `mcp.json` | パネル MCP のオン・オフとアクセストークン（権限 600） |
 | `ipv6.conf` | 保存された IPv6 リッスン切替 |
 | `promo_seen` | おすすめダイアログの表示済みフラグ |
 
@@ -209,7 +234,7 @@ cp -a arm /tmp/bark-build-arm
 cd /tmp/bark-build-x86 && fnpack build
 cd /tmp/bark-build-arm && fnpack build
 
-# 出力: com.bark.server_1.0.2_x86.fpk / com.bark.server_1.0.2_arm.fpk
+# 出力: com.bark.server_1.0.3_x86.fpk / com.bark.server_1.0.3_arm.fpk
 ```
 
 `x86_64` と `ARM64` の両方を提供しています（`manifest` の `platform = x86 / arm`）。`fetch-deps.sh` は上流 Finb/bark-server `v2.4.1` の公式バイナリ（x86: `bark-server_linux_amd64`、ARM64: `bark-server_linux_armv8`）をダウンロードします。リリースパッケージ内の x86 バイナリは純静的・`GOAMD64=v1` ビルドで、AVX 非対応 CPU での Illegal instruction を回避しています。`preflight.sh` は `__pycache__` / `.pyc`、実行データ、残ったコメント、プライベート用語リスト（リポジトリ外の `.private-patterns`、`BARK_PATTERNS_FILE` で指定可能）、IP / メール / token 風の文字列をチェックします。

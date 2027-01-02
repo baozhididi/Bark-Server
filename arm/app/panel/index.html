@@ -263,6 +263,7 @@
   .keyitem:hover{border-color:var(--ghoverbd);background:var(--ghover)}
   .keyitem .kk{font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.5;word-break:break-all;color:var(--txt)}
   .keyitem .km{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:11px;color:var(--dim2)}
+  .keyitem .km .mcpbtn{margin-left:auto;padding:3px 8px;font-size:11px;border-radius:8px}
   .keybadge{font-family:inherit;line-height:1.3;cursor:pointer;transition:border-color .18s,background .18s,color .18s}
   .keybadge:hover{background:var(--ghover);border-color:var(--ghoverbd);color:var(--txt)}
   @media(max-width:560px){
@@ -412,7 +413,7 @@
     <button class="modal-x" id="keysClose" aria-label="关闭"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
     <div class="qr-title" id="keysTitle">设备密钥</div>
     <div class="keylist" id="keysList"></div>
-    <div class="qr-tip" style="margin:10px 0 0">点一条密钥即可复制。</div>
+    <div class="qr-tip" style="margin:10px 0 0">点一条密钥即可复制；点「复制 MCP 地址」可复制该设备的 Agent 接入地址。</div>
   </div>
 </div>
 
@@ -474,17 +475,18 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 let devices = [], groups = [], selected = new Set(), aliases = {};
 
 
-const THEME_KEY = "bark-theme", THEME_MODES = ["auto","light","dark"];
+const THEME_KEY = "bark-theme";
 const mq = window.matchMedia("(prefers-color-scheme: dark)");
-function currentMode(){ const v = localStorage.getItem(THEME_KEY); return THEME_MODES.includes(v) ? v : "auto"; }
-function applyTheme(mode){
-  const eff = mode === "auto" ? (mq.matches ? "dark" : "light") : mode;
-  document.documentElement.dataset.theme = eff;
-  document.documentElement.dataset.mode = mode;
-  document.querySelector('meta[name=theme-color]').setAttribute("content", eff === "dark" ? "#090b0e" : "#f1f4f8");
+function storedTheme(){ const v = localStorage.getItem(THEME_KEY); return (v === "light" || v === "dark") ? v : ""; }
+function effectiveTheme(){ return storedTheme() || (mq.matches ? "dark" : "light"); }
+function applyTheme(theme){
+  const t = (theme === "light" || theme === "dark") ? theme : effectiveTheme();
+  document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.mode = t;
+  document.querySelector('meta[name=theme-color]').setAttribute("content", t === "dark" ? "#090b0e" : "#f1f4f8");
 }
-mq.addEventListener("change", () => { if(currentMode() === "auto") applyTheme("auto"); });
-applyTheme(currentMode());
+mq.addEventListener("change", () => { if(!storedTheme()) applyTheme(); });
+applyTheme();
 
 
 function toast(msg, ms = 2600){ const t=$("#toast"); t.textContent=msg; t.classList.add("show");
@@ -629,17 +631,29 @@ function renderDevices(){
   });
 }
 
+function nativeMcpUrl(key){
+  const base = (publicUrls && publicUrls.length)
+    ? publicUrls[0].replace(/\/+$/, "")
+    : ("http://" + (lanIp || location.hostname) + ":" + barkPort);
+  return base + "/mcp/" + encodeURIComponent(key);
+}
+
 function openKeys(t){
   const g = groups.find(x => x.token_short === t);
   if(!g) return;
   $("#keysTitle").textContent = groupName(g, groups.indexOf(g));
   $("#keysList").innerHTML = g.keys.map(k => `<div class="keyitem" data-copy="${esc(k.key)}">
       <div class="kk">${esc(k.key)}</div>
-      <div class="km"><span>注册于 ${regtime(k.updated_at)}</span>${(g.active && k.key === g.active.key) ? '<span class="badge ok">当前</span>' : ""}</div>
+      <div class="km"><span>注册于 ${regtime(k.updated_at)}</span>${(g.active && k.key === g.active.key) ? '<span class="badge ok">当前</span>' : ""}<button class="mini mcpbtn" data-mcp="${esc(nativeMcpUrl(k.key))}">复制 MCP 地址</button></div>
     </div>`).join("");
   $("#keysList").querySelectorAll(".keyitem").forEach(el => el.onclick = () => {
     const v = el.dataset.copy;
     (navigator.clipboard?.writeText(v) || Promise.resolve()).then(() => toast("已复制")).catch(() => toast(v));
+  });
+  $("#keysList").querySelectorAll("[data-mcp]").forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    const v = el.dataset.mcp;
+    (navigator.clipboard?.writeText(v) || Promise.resolve()).then(() => toast("已复制 MCP 地址")).catch(() => toast(v));
   });
   $("#keysModal").hidden = false;
 }

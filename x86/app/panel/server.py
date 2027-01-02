@@ -6,6 +6,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -49,6 +50,7 @@ def _conf():
         "db_path": "/var/apps/com.bark.server/var/bark.db",
         "pid_file": "/var/apps/com.bark.server/var/bark.pid",
         "log_file": "/var/apps/com.bark.server/var/bark.log",
+        "mcp_file": "",
         "aliases_file": "",
         "settings_file": "",
         "public_url": "",
@@ -70,7 +72,7 @@ def _conf():
     for key, env in (("port", "BARK_PANEL_PORT"), ("bind", "BARK_PANEL_BIND"),
                      ("password", "BARK_PANEL_PASSWORD"), ("bark_base", "BARK_BASE"),
                      ("db_path", "BARK_DB_PATH"), ("pid_file", "BARK_PID_FILE"),
-                     ("log_file", "BARK_LOG_FILE"), ("aliases_file", "BARK_ALIASES_FILE"),
+                     ("log_file", "BARK_LOG_FILE"), ("mcp_file", "BARK_MCP_FILE"), ("aliases_file", "BARK_ALIASES_FILE"),
                      ("public_url", "BARK_PUBLIC_URL"), ("bark_port", "BARK_PORT"),
                      ("bark_bin", "BARK_BIN"), ("data_dir", "BARK_DATA_DIR"),
                      ("app_version", "APP_VERSION"), ("socket", "BARK_PANEL_SOCKET"),
@@ -82,6 +84,8 @@ def _conf():
     conf["ipv6"] = str(conf.get("ipv6", "")).strip().lower() in ("1", "true", "on", "yes", "enable", "enabled")
     if not conf.get("data_dir"):
         conf["data_dir"] = os.path.dirname(conf["db_path"])
+    if not conf.get("mcp_file"):
+        conf["mcp_file"] = os.path.join(conf["data_dir"], "mcp.json")
     if not conf.get("bark_bin"):
         conf["bark_bin"] = "/var/apps/com.bark.server/target/bin/bark-server"
     if not conf.get("aliases_file"):
@@ -338,8 +342,481 @@ def auth_token():
     return hashlib.sha256(("bark-panel:" + pw).encode()).hexdigest()[:32]
 
 
+MCP_PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
+MCP_LOCK = threading.RLock()
+MCP_STATE = None
+
+
+class McpRpcError(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _new_mcp_token():
+    return "bark_mcp_" + os.urandom(24).hex()
+
+
+def _default_mcp_state():
+    return {"enabled": True, "token": _new_mcp_token()}
+
+
+def _save_mcp_state(state):
+    path = CONF.get("mcp_file") or ""
+    if not path:
+        return False
+    tmp = path + ".tmp"
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+
+
+def get_mcp_state():
+    global MCP_STATE
+    with MCP_LOCK:
+        if isinstance(MCP_STATE, dict) and MCP_STATE.get("token"):
+            return dict(MCP_STATE)
+        state = None
+        try:
+            with open(CONF["mcp_file"], encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict) and isinstance(raw.get("token"), str) and raw["token"]:
+                state = {"enabled": bool(raw.get("enabled", True)), "token": raw["token"]}
+        except (OSError, ValueError):
+            state = None
+        if state is None:
+            state = _default_mcp_state()
+            _save_mcp_state(state)
+        MCP_STATE = state
+        return dict(state)
+
+
+def set_mcp_enabled(enabled):
+    global MCP_STATE
+    with MCP_LOCK:
+        state = get_mcp_state()
+        state["enabled"] = bool(enabled)
+        if not _save_mcp_state(state):
+            return None
+        MCP_STATE = state
+        return dict(state)
+
+
+def rotate_mcp_token():
+    global MCP_STATE
+    with MCP_LOCK:
+        state = get_mcp_state()
+        state["token"] = _new_mcp_token()
+        if not _save_mcp_state(state):
+            return None
+        MCP_STATE = state
+        return dict(state)
+
+
+def _mcp_tool_result(data, is_error=False):
+    if not isinstance(data, dict):
+        data = {"value": data}
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    result = {"content": [{"type": "text", "text": text}], "isError": bool(is_error)}
+    if not is_error:
+        result["structuredContent"] = data
+    return result
+
+
+def _mcp_tool_error(message):
+    return {"content": [{"type": "text", "text": str(message)}], "isError": True}
+
+
+def _mcp_args(arguments):
+    if arguments is None:
+        return {}
+    if not isinstance(arguments, dict):
+        raise McpRpcError(-32602, "arguments 必须是对象")
+    return arguments
+
+
+def _mcp_str(args, key, max_len=4096):
+    if key not in args or args[key] is None:
+        return ""
+    val = args[key]
+    if not isinstance(val, str):
+        raise McpRpcError(-32602, "参数 " + key + " 必须是字符串")
+    if len(val) > max_len:
+        raise McpRpcError(-32602, "参数 " + key + " 过长（最多 " + str(max_len) + " 字符）")
+    return val
+
+
+def _mcp_grouped_devices(include_deleted=False):
+    devs, err = device_list()
+    if err:
+        raise RuntimeError(err)
+    groups = {}
+    order = []
+    for d in devs:
+        if not include_deleted and not d.get("alive"):
+            continue
+        t = d.get("token_short") or ""
+        g = groups.get(t)
+        if g is None:
+            g = {
+                "name": d.get("name") or "",
+                "token_short": t,
+                "type": d.get("type") or "",
+                "alive": bool(d.get("alive")),
+                "updated_at": int(d.get("updated_at") or 0),
+                "keys": [],
+            }
+            groups[t] = g
+            order.append(t)
+        if d.get("name") and not g["name"]:
+            g["name"] = d["name"]
+        if d.get("alive"):
+            g["alive"] = True
+        ua = int(d.get("updated_at") or 0)
+        if ua > g["updated_at"]:
+            g["updated_at"] = ua
+        if d.get("key") and d["key"] not in g["keys"]:
+            g["keys"].append(d["key"])
+    out = []
+    for t in order:
+        g = groups[t]
+        g["preferred_key"] = g["keys"][0] if g["keys"] else ""
+        out.append(g)
+    return out
+
+
+MCP_TOOLS = [
+    {
+        "name": "get_server_status",
+        "title": "获取服务状态",
+        "description": "获取 Bark Server 运行状态、版本、设备数量、公网域名与端口配置。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "title": "获取服务状态",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "list_devices",
+        "title": "列出设备",
+        "description": "列出已注册到 Bark Server 的设备及其推送密钥（keys）。send_push 时使用其中任意一个 key 作为 device_key（推荐 preferred_key）。默认不包含回收站里的已删除设备。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "include_deleted": {
+                    "type": "boolean",
+                    "description": "是否包含回收站中的已删除设备，默认 false",
+                },
+            },
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "title": "列出设备",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "send_push",
+        "title": "发送推送通知",
+        "description": "通过 Bark Server 向指定设备发送推送通知。device_key 与 device_keys 至少填一个；body、markdown 或 title 至少填一个。可先调用 list_devices 获取设备 key。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "device_key": {"type": "string", "description": "单个设备的完整推送 key"},
+                "device_keys": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "多个设备的完整推送 key，可一次推送给多台设备",
+                },
+                "title": {"type": "string", "description": "通知标题"},
+                "subtitle": {"type": "string", "description": "通知副标题"},
+                "body": {"type": "string", "description": "通知正文"},
+                "markdown": {"type": "string", "description": "Markdown 格式通知正文（会覆盖 body）"},
+                "sound": {"type": "string", "description": "提示音，如 bell、chime、glass、silence"},
+                "group": {"type": "string", "description": "通知分组"},
+                "icon": {"type": "string", "description": "通知图标 URL"},
+                "image": {"type": "string", "description": "通知图片 URL"},
+                "level": {"type": "string", "enum": ["active", "timeSensitive", "passive", "critical"], "description": "通知级别"},
+                "url": {"type": "string", "description": "点击通知跳转的 URL"},
+                "badge": {"type": "number", "description": "应用角标数字"},
+                "volume": {"type": "number", "minimum": 0, "maximum": 10, "description": "重要通知音量 0-10，默认 5"},
+                "ttl": {"type": "number", "description": "归档消息保留秒数，过期自动删除"},
+                "call": {"type": "string", "description": "填 1 时重复播放通知铃声"},
+                "copy": {"type": "string", "description": "点击复制时复制到剪贴板的文本"},
+                "isArchive": {"type": "string", "description": "填 1 时保存到归档，其他值不保存"},
+            },
+            "anyOf": [{"required": ["device_key"]}, {"required": ["device_keys"]}],
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "title": "发送推送通知",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "get_push_logs",
+        "title": "获取推送日志",
+        "description": "读取 Bark Server 最近推送与设备注册请求日志（时间、状态码、耗时、路由与请求参数）。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 20,
+                    "description": "返回条数，1-100，默认 20",
+                },
+            },
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "title": "获取推送日志",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "rename_device",
+        "title": "修改设备备注名",
+        "description": "修改设备在管理面板中的备注名（本地别名）。device_key 与 token_short 至少填一个；name 留空可恢复显示原设备名。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "device_key": {"type": "string", "description": "设备的完整推送 key"},
+                "token_short": {"type": "string", "description": "设备列表中的 token_short（短标识）"},
+                "name": {"type": "string", "description": "新的备注名，留空表示清除备注名"},
+            },
+            "required": ["name"],
+            "anyOf": [{"required": ["device_key"]}, {"required": ["token_short"]}],
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "title": "修改设备备注名",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+]
+
+
+def mcp_call_tool(name, args):
+    if name == "get_server_status":
+        proc = process_info()
+        info = server_info()
+        grouped = _mcp_grouped_devices(False)
+        db = db_stat()
+        data = {
+            "status": proc.get("status"),
+            "uptime_seconds": proc.get("uptime_seconds", 0),
+            "version": CONF.get("app_version") or "",
+            "bark_version": info.get("version") or "",
+            "devices": len(grouped),
+            "public_urls": CONF.get("public_urls") or [],
+            "bark_port": CONF.get("bark_port") or "",
+            "panel_port": str(CONF.get("port") or ""),
+            "ipv6_listen": bool(CONF.get("ipv6")),
+            "db_size": db.get("size", 0),
+        }
+        return _mcp_tool_result(data)
+
+    if name == "list_devices":
+        include_deleted = args.get("include_deleted", False)
+        if not isinstance(include_deleted, bool):
+            raise McpRpcError(-32602, "参数 include_deleted 必须是布尔值")
+        devices = _mcp_grouped_devices(include_deleted)
+        return _mcp_tool_result({"devices": devices, "count": len(devices)})
+
+    if name == "send_push":
+        body = args.get("body")
+        markdown = args.get("markdown")
+        if body is not None and not isinstance(body, str):
+            raise McpRpcError(-32602, "参数 body 必须是字符串")
+        if markdown is not None and not isinstance(markdown, str):
+            raise McpRpcError(-32602, "参数 markdown 必须是字符串")
+        if not (isinstance(body, str) and body.strip()) and not (isinstance(markdown, str) and markdown.strip()) \
+                and not (isinstance(args.get("title"), str) and args.get("title").strip()):
+            raise McpRpcError(-32602, "body、markdown 或 title 至少填写一个")
+        keys = []
+        dk = args.get("device_key")
+        if dk is not None:
+            if not isinstance(dk, str) or not dk.strip():
+                raise McpRpcError(-32602, "参数 device_key 必须是非空字符串")
+            keys.append(dk.strip())
+        dks = args.get("device_keys")
+        if dks is not None:
+            if not isinstance(dks, list) or not all(isinstance(x, str) and x.strip() for x in dks):
+                raise McpRpcError(-32602, "参数 device_keys 必须是非空字符串数组")
+            keys.extend(x.strip() for x in dks)
+        keys = list(dict.fromkeys(keys))
+        if not keys:
+            raise McpRpcError(-32602, "需要 device_key 或 device_keys")
+        if len(keys) > 50:
+            raise McpRpcError(-32602, "一次最多推送给 50 个设备 key")
+        base = {}
+        if isinstance(body, str) and body != "":
+            base["body"] = body
+        for field, max_len in (("title", 256), ("subtitle", 256), ("sound", 64),
+                               ("group", 128), ("icon", 2048), ("image", 2048),
+                               ("markdown", 8192), ("level", 64), ("url", 2048),
+                               ("call", 16), ("copy", 2048), ("isArchive", 16)):
+            val = _mcp_str(args, field, max_len)
+            if val != "":
+                base[field] = val
+        if base.get("level") and base["level"] not in ("active", "timeSensitive", "passive", "critical"):
+            raise McpRpcError(-32602, "参数 level 必须是 active、timeSensitive、passive 或 critical")
+        for field, lo, hi in (("badge", None, None), ("volume", 0, 10), ("ttl", 0, None)):
+            if field not in args or args[field] is None:
+                continue
+            val = args[field]
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                raise McpRpcError(-32602, "参数 " + field + " 必须是数字")
+            if lo is not None and val < lo or hi is not None and val > hi:
+                raise McpRpcError(-32602, "参数 " + field + " 超出范围")
+            base[field] = val
+        results = []
+        ok_count = 0
+        for k in keys:
+            payload = dict(base)
+            payload["device_key"] = k
+            result = do_push(payload)
+            if str(result.get("code")) == "200":
+                ok_count += 1
+            results.append({"device_key": k, "result": result})
+        data = {"results": results, "success": ok_count, "failed": len(results) - ok_count}
+        return _mcp_tool_result(data, is_error=(ok_count == 0))
+
+    if name == "get_push_logs":
+        limit = args.get("limit", 20)
+        if isinstance(limit, bool) or not isinstance(limit, int):
+            raise McpRpcError(-32602, "参数 limit 必须是整数")
+        if limit < 1 or limit > 100:
+            raise McpRpcError(-32602, "参数 limit 超出范围（1-100）")
+        logs = parse_logs(limit)
+        return _mcp_tool_result({"logs": logs, "count": len(logs)})
+
+    if name == "rename_device":
+        if "name" not in args or not isinstance(args.get("name"), str):
+            raise McpRpcError(-32602, "参数 name 必须是字符串")
+        new_name = args["name"].strip()
+        if len(new_name) > 60:
+            raise McpRpcError(-32602, "参数 name 过长（最多 60 字符）")
+        dk = _mcp_str(args, "device_key", 512).strip()
+        ts = _mcp_str(args, "token_short", 128).strip()
+        if not dk and not ts:
+            raise McpRpcError(-32602, "需要 device_key 或 token_short")
+        devs, err = device_list()
+        if err:
+            return _mcp_tool_error("读取设备失败：" + err)
+        match_token = None
+        if dk:
+            for d in devs:
+                if d.get("key") == dk:
+                    if d.get("alive"):
+                        match_token = d.get("token_short")
+                    break
+        elif ts:
+            for d in devs:
+                short = d.get("token_short") or ""
+                if d.get("alive") and (short == ts or short.rstrip("…") == ts.rstrip("…")):
+                    match_token = short
+                    break
+        if not match_token:
+            return _mcp_tool_error("找不到匹配的设备，请先调用 list_devices 查看")
+        aliases = load_aliases()
+        if new_name:
+            aliases[match_token] = new_name
+        else:
+            aliases.pop(match_token, None)
+        if not save_aliases(aliases):
+            return _mcp_tool_error("保存失败")
+        return _mcp_tool_result({"ok": True, "token_short": match_token, "name": new_name})
+
+    raise McpRpcError(-32602, "未知工具：" + str(name))
+
+
+def mcp_dispatch(method, params):
+    if not isinstance(params, dict):
+        params = {}
+    if method == "initialize":
+        ver = params.get("protocolVersion")
+        proto = ver if isinstance(ver, str) and ver in MCP_PROTOCOLS else MCP_PROTOCOLS[0]
+        return {
+            "protocolVersion": proto,
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {
+                "name": "bark-server",
+                "title": "Bark Server",
+                "version": CONF.get("app_version") or "1.0.3",
+            },
+            "instructions": "Bark Server 本地推送服务。先用 list_devices 查看设备与完整 key，再用 send_push 发送通知；get_push_logs 查看最近推送/注册日志，rename_device 修改设备备注名，get_server_status 查看服务状态。",
+        }
+    if method in ("ping", "notifications/initialized"):
+        return {}
+    if method == "tools/list":
+        return {"tools": MCP_TOOLS}
+    if method == "resources/list":
+        return {"resources": []}
+    if method == "prompts/list":
+        return {"prompts": []}
+    if method == "tools/call":
+        name = params.get("name")
+        if not isinstance(name, str) or not name:
+            raise McpRpcError(-32602, "缺少工具名称")
+        args = _mcp_args(params.get("arguments"))
+        try:
+            return mcp_call_tool(name, args)
+        except McpRpcError:
+            raise
+        except Exception as e:
+            return _mcp_tool_error("执行失败：" + str(e))
+    raise McpRpcError(-32601, "不支持的 MCP 方法：" + str(method))
+
+
+def mcp_jsonrpc_response(msg):
+    if not isinstance(msg, dict):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
+    if msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
+        return {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32600, "message": "Invalid Request"}}
+    if "id" not in msg:
+        return None
+    req_id = msg.get("id")
+    try:
+        result = mcp_dispatch(msg["method"], msg.get("params"))
+        return {"jsonrpc": "2.0", "id": req_id, "result": result}
+    except McpRpcError as e:
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": e.code, "message": e.message}}
+    except Exception as e:
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32603, "message": "Internal error: " + str(e)}}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "bark-panel/1.2-native"
+    protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
         pass
@@ -391,10 +868,97 @@ class Handler(BaseHTTPRequestHandler):
             path = path[len(pre):] or "/"
         return path
 
+    def _mcp_auth(self, u):
+        state = get_mcp_state()
+        if not state.get("enabled", True):
+            return "disabled", state
+        token = state.get("token") or ""
+        cand = ""
+        auth = self.headers.get("Authorization") or ""
+        if auth[:7].lower() == "bearer ":
+            cand = auth[7:].strip()
+        if not cand:
+            cand = (parse_qs(u.query).get("token") or [""])[0]
+        if not cand:
+            cand = (self.headers.get("X-MCP-Token") or "").strip()
+        if token and cand and hmac.compare_digest(cand, token):
+            return "ok", state
+        return "unauthorized", state
+
+    def _mcp_deny(self, status):
+        if status == "disabled":
+            return self._send(403, {"error": "mcp_disabled", "message": "MCP 服务未启用"},
+                              headers={"Connection": "close"})
+        return self._send(401, {"error": "unauthorized", "message": "缺少或无效的 MCP 访问令牌"},
+                          headers={"WWW-Authenticate": "Bearer realm=\"bark-mcp\"",
+                                   "Connection": "close"})
+
+    def _mcp_post(self, u):
+        status, _ = self._mcp_auth(u)
+        if status != "ok":
+            return self._mcp_deny(status)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        if n < 0 or n > 1048576:
+            return self._send(413, {"jsonrpc": "2.0", "id": None,
+                                    "error": {"code": -32600, "message": "Request too large"}},
+                              headers={"Connection": "close"})
+        raw = self.rfile.read(n) if n else b""
+        try:
+            payload = json.loads(raw.decode("utf-8")) if raw else None
+        except Exception:
+            return self._send(400, {"jsonrpc": "2.0", "id": None,
+                                    "error": {"code": -32700, "message": "Parse error"}})
+        if isinstance(payload, list):
+            if not payload:
+                return self._send(400, {"jsonrpc": "2.0", "id": None,
+                                        "error": {"code": -32600, "message": "Invalid Request"}})
+            responses = []
+            for item in payload:
+                resp = mcp_jsonrpc_response(item)
+                if resp is not None:
+                    responses.append(resp)
+            if not responses:
+                return self._send(202, "")
+            return self._send(200, responses)
+        if not isinstance(payload, dict):
+            return self._send(400, {"jsonrpc": "2.0", "id": None,
+                                    "error": {"code": -32600, "message": "Invalid Request"}})
+        resp = mcp_jsonrpc_response(payload)
+        if resp is None:
+            return self._send(202, "")
+        return self._send(200, resp)
+
+    def do_DELETE(self):
+        path = self._path()
+        u = urlparse(self.path)
+        u = u._replace(path=path)
+        if path in ("/mcp", "/mcp/"):
+            status, _ = self._mcp_auth(u)
+            if status != "ok":
+                return self._mcp_deny(status)
+            return self._send(200, {"ok": True})
+        return self._send(404, {"error": "not found"})
+
+    def do_OPTIONS(self):
+        path = self._path()
+        if path in ("/mcp", "/mcp/"):
+            return self._send(204, "", headers={"Allow": "POST, GET, DELETE, OPTIONS"})
+        return self._send(404, {"error": "not found"})
+
     def do_GET(self):
         u = urlparse(self.path)
         u = u._replace(path=self._path())
         q = parse_qs(u.query)
+        if u.path in ("/mcp", "/mcp/"):
+            status, _ = self._mcp_auth(u)
+            if status != "ok":
+                return self._mcp_deny(status)
+            return self._send(405, {"error": "method_not_allowed",
+                                    "message": "MCP 端点仅支持 POST（Streamable HTTP）"},
+                              headers={"Allow": "POST"})
         if u.path == "/":
             if not self._authed():
                 return self._file("login.html")
@@ -420,6 +984,23 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/"):
             if not self._authed():
                 return self._send(401, {"error": "unauthorized"})
+            if u.path == "/api/mcp":
+                st = get_mcp_state()
+                prefix = (CONF.get("prefix") or "").rstrip("/")
+                urls = CONF.get("public_urls") or []
+                if urls:
+                    native_base = urls[0].rstrip("/") + "/mcp"
+                else:
+                    native_base = "http://" + (lan_ip() or "127.0.0.1") + ":" + \
+                        (CONF.get("bark_port") or "28080") + "/mcp"
+                return self._send(200, {
+                    "enabled": bool(st.get("enabled")),
+                    "token": st.get("token") or "",
+                    "path": prefix + "/mcp",
+                    "native_mcp_base": native_base,
+                    "tools": [t["name"] for t in MCP_TOOLS],
+                    "version": CONF.get("app_version") or "",
+                })
             if u.path == "/api/overview":
                 devs, err = device_list()
                 return self._send(200, {"container": process_info(), "ping_ms": ping_ms(),
@@ -443,8 +1024,11 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):
+        path = self._path()
         u = urlparse(self.path)
-        u = u._replace(path=self._path())
+        u = u._replace(path=path)
+        if path in ("/mcp", "/mcp/"):
+            return self._mcp_post(u)
         body = self._body()
         if u.path == "/api/login":
             if not CONF.get("password"):
@@ -459,6 +1043,18 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/"):
             if not self._authed():
                 return self._send(401, {"error": "unauthorized"})
+            if u.path == "/api/mcp/config":
+                if not isinstance(body.get("enabled"), bool):
+                    return self._send(400, {"error": "enabled 必须是布尔值"})
+                st = set_mcp_enabled(body["enabled"])
+                if st is None:
+                    return self._send(500, {"error": "保存失败"})
+                return self._send(200, {"ok": True, "enabled": st["enabled"]})
+            if u.path == "/api/mcp/token":
+                st = rotate_mcp_token()
+                if st is None:
+                    return self._send(500, {"error": "保存失败"})
+                return self._send(200, {"ok": True, "token": st["token"]})
             if u.path == "/api/promo_seen":
                 try:
                     with open(PROMO_FILE, "w", encoding="utf-8") as f:
@@ -548,9 +1144,8 @@ class ThreadingUnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStre
 
 
 def main():
-    import threading
-
     sock = CONF.get("socket") or ""
+    mcp_state = get_mcp_state()
     if sock:
         try:
             os.unlink(sock)
@@ -566,7 +1161,8 @@ def main():
 
     srv = ThreadingHTTPServer((CONF["bind"], CONF["port"]), Handler)
     print(f"bark-panel listening on http://{CONF['bind']}:{CONF['port']} "
-          f"(db={CONF['db_path']}, auth={'on' if CONF.get('password') else 'off'})", flush=True)
+          f"(db={CONF['db_path']}, auth={'on' if CONF.get('password') else 'off'}, "
+          f"mcp={'on' if mcp_state.get('enabled') else 'off'})", flush=True)
     srv.serve_forever()
 
 

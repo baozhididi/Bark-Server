@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/fnOS-App-0ea5e9?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/platform-x86__64%20%7C%20ARM64-22c55e?style=flat-square" alt="platform">
-  <img src="https://img.shields.io/badge/version-1.0.2-34d399?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.3-34d399?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/runtime-native%20process-8b5cf6?style=flat-square" alt="runtime">
 </p>
 
@@ -25,6 +25,7 @@
 - **自托管面板**：设备、密钥、测试推送、请求日志全在网页里操作，不用 SSH 改配置
 - **扫码即用**：面板顶部二维码按钮，Bark App 扫一下就能添加服务器；支持多个公网域名切换
 - **安全登录**：管理面板页面和接口都需要访问密码，支持在设置页修改密码
+- **MCP 接入**：内置面板 MCP 服务（Streamable HTTP + 访问令牌），可让 Claude、OpenCode、Cherry Studio 等 Agent 查询设备、发送推送与查看日志；也支持 Bark 原生 `/mcp` 接口
 
 ## 界面预览
 
@@ -72,8 +73,29 @@
 - 管理面板页面与接口均需登录，未登录访问跳转登录页或返回 401
 - 设置页支持修改访问密码与退出登录；修改后需重新登录
 - 登录页带应用图标与品牌信息
-- 日间 / 夜间 / 自动三态主题，移动端自适应
+- 日间 / 夜间单按钮切换主题（默认跟随系统），移动端自适应
 - 首次进入推荐搭配 Image Server（推送图库），关闭后收进顶栏图标，可随时点开
+
+**MCP / Agent 接入**
+
+- 面板 MCP 服务：在设置页开关并管理访问令牌（随机生成，可重新生成）；未带有效令牌返回 401
+- 端点：`http(s)://<面板地址>/app/com-bark-server/mcp`，请求头 `Authorization: Bearer <访问令牌>`
+- 可用工具：`list_devices`（列出设备与完整 key）、`send_push`（单个或多个设备，支持标题、正文、Markdown、图片、分组、声音、级别、角标、音量等）、`get_push_logs`、`rename_device`、`get_server_status`
+- 传输方式：Streamable HTTP，无状态 JSON 响应，兼容 MCP `2024-11-05` / `2025-03-26` / `2025-06-18`
+- Bark 原生 MCP：推送端口自带 `/mcp` 与 `/mcp/<device_key>`（仅 `notify` 工具，无需令牌，适合公网域名场景）；在设备密钥弹窗点「复制 MCP 地址」即可得到带 key 的专属地址
+- 示例（OpenCode，地址与令牌在面板「设置 → MCP 服务」中复制）：
+
+```json
+{
+  "mcp": {
+    "bark": {
+      "type": "remote",
+      "url": "http://<NAS-IP>:28081/app/com-bark-server/mcp",
+      "headers": { "Authorization": "Bearer <访问令牌>" }
+    }
+  }
+}
+```
 
 **安装向导**
 
@@ -102,7 +124,8 @@ fnOS 应用 Bark Server
 │  app/panel/server.py  ← 监听 28081 (可改)      │
 │        ├─ 读 bark.db（只读解析）               │
 │        ├─ 读 bark.log                          │
-│        └─ 调本地 /push 发测试通知               │
+│        ├─ 调本地 /push 发测试通知               │
+│        └─ MCP 服务 /mcp（Bearer 令牌）          │
 └───────────────────────────────────────────────┘
 ```
 
@@ -141,7 +164,7 @@ x86/（或 arm/）
 
 **应用中心**：上架后直接搜索「Bark Server」安装。
 
-**手动安装**：从 [Releases](https://github.com/baozhididi/Bark-Server/releases) 下载对应架构的安装包（`com.bark.server_1.0.2_x86.fpk` 或 `com.bark.server_1.0.2_arm.fpk`），在 fnOS 应用中心 → 手动安装。
+**手动安装**：从 [Releases](https://github.com/baozhididi/Bark-Server/releases) 下载对应架构的安装包（`com.bark.server_1.0.3_x86.fpk` 或 `com.bark.server_1.0.3_arm.fpk`），在 fnOS 应用中心 → 手动安装。
 
 1. 在向导中填写推送端口（默认 `28080`）、管理面板端口（默认 `28081`），设置管理面板密码，填写可选的公网域名；按需开启 IPv6 监听（默认关闭）
 2. 装完打开面板，输入访问密码登录
@@ -158,6 +181,7 @@ x86/（或 arm/）
 | 管理面板密码 | 安装时设置 | 登录面板和调用管理接口都需要密码；可在设置页修改 |
 | 公网域名 | 空 | 用于生成扫码地址；多个用英文逗号隔开；留空用局域网地址 |
 | IPv6 监听 | 关闭 | 关闭时推送服务只监听 IPv4；开启后同时监听 IPv6 |
+| MCP 服务 | 开启 | 面板 MCP 自带随机访问令牌，可在设置页关闭或重新生成；Bark 原生 `/mcp` 无需令牌 |
 
 改端口 / IPv6 监听：在 fnOS 应用设置里重新走一遍向导（`wizard/config`）。
 改密码：登录面板 → 右上角设置 → 「修改访问密码」，修改后需重新登录。
@@ -184,6 +208,7 @@ x86/（或 arm/）
 | `ports.conf` | 保存的端口 |
 | `aliases.json` | 设备别名 |
 | `panel_password.conf` | 管理面板密码（权限 600） |
+| `mcp.json` | 面板 MCP 开关与访问令牌（权限 600） |
 | `ipv6.conf` | 保存的 IPv6 监听开关 |
 | `promo_seen` | 推荐弹窗是否看过 |
 
@@ -209,7 +234,7 @@ cp -a arm /tmp/bark-build-arm
 cd /tmp/bark-build-x86 && fnpack build
 cd /tmp/bark-build-arm && fnpack build
 
-# 产物命名：com.bark.server_1.0.2_x86.fpk / com.bark.server_1.0.2_arm.fpk
+# 产物命名：com.bark.server_1.0.3_x86.fpk / com.bark.server_1.0.3_arm.fpk
 ```
 
 同时提供 `x86_64` 与 `ARM64` 两种架构（`manifest` 中 `platform = x86 / arm`）。`fetch-deps.sh` 默认下载上游 Finb/bark-server `v2.4.1` 官方发行二进制（x86：`bark-server_linux_amd64`，ARM64：`bark-server_linux_armv8`）；发布包内的 x86 二进制为纯静态、`GOAMD64=v1` 构建，避免在不支持 AVX 的设备上触发 Illegal instruction。`preflight.sh` 检查 `__pycache__` / `.pyc`、运行数据、残留注释，以及个人信息词表（词表放在仓库外的 `.private-patterns`，可用 `BARK_PATTERNS_FILE` 指定，不进仓库），并检测 IP / 邮箱 / token 类敏感串。

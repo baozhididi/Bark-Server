@@ -82,13 +82,12 @@
       },
       {
         "type": "tips",
-        "helpText": "管理面板和接口都需要先输入密码登录，请妥善保管。忘记后可在应用设置里重新设置。"
+        "helpText": "管理面板和接口都需要先输入密码登录，安装后可在面板右上角随时修改。"
       },
       {
         "type": "switch",
         "field": "wizard_ipv6_listen",
-        "label": "公网 IPv6 监听",
-        "initValue": "false"
+        "label": "公网 IPv6 监听"
       },
       {
         "type": "tips",

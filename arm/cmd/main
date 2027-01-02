@@ -86,19 +86,17 @@ save_ipv6() {
 }
 
 load_panel_password() {
-    if [ -z "${PANEL_PASSWORD:-}" ] && [ -r "$PANEL_PASSWORD_CONF" ]; then
+    # 已保存的密码文件优先：面板里修改过的密码在重启后保持不变
+    if [ -r "$PANEL_PASSWORD_CONF" ]; then
         PANEL_PASSWORD=$(cat "$PANEL_PASSWORD_CONF" 2>/dev/null)
+        return 0
     fi
     if [ -z "${PANEL_PASSWORD:-}" ]; then
         PANEL_PASSWORD=$(od -An -N12 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')
         [ -n "$PANEL_PASSWORD" ] || PANEL_PASSWORD="bark-$(date +%s)"
     fi
-    local saved=""
-    [ -r "$PANEL_PASSWORD_CONF" ] && saved=$(cat "$PANEL_PASSWORD_CONF" 2>/dev/null)
-    if [ "$saved" != "$PANEL_PASSWORD" ]; then
-        (umask 077; printf '%s' "$PANEL_PASSWORD" > "$PANEL_PASSWORD_CONF") 2>/dev/null || true
-        chmod 600 "$PANEL_PASSWORD_CONF" 2>/dev/null || true
-    fi
+    (umask 077; printf '%s' "$PANEL_PASSWORD" > "$PANEL_PASSWORD_CONF") 2>/dev/null || true
+    chmod 600 "$PANEL_PASSWORD_CONF" 2>/dev/null || true
 }
 
 find_python() {
@@ -157,6 +155,7 @@ start_panel() {
     BARK_PANEL_BIND=0.0.0.0 \
     BARK_PANEL_PORT="$PANEL_PORT" \
     BARK_PANEL_PASSWORD="$PANEL_PASSWORD" \
+    BARK_PANEL_PASSWORD_FILE="$PANEL_PASSWORD_CONF" \
     BARK_IPV6_LISTEN="$IPV6_LISTEN" \
     BARK_BASE="http://127.0.0.1:${BARK_PORT}" \
     BARK_PORT="$BARK_PORT" \
