@@ -30,17 +30,11 @@
 ## 界面预览
 
 > 界面预览使用虚构的演示数据（域名、设备名、密钥与日志均为示例）。
-| 设备面板 | 扫码添加 |
-| --- | --- |
-| ![设备面板](assets/screenshot-panel.png) | ![扫码添加](assets/screenshot-qr.png) |
-
-| 回收站 | 设置 |
-| --- | --- |
-| ![回收站](assets/screenshot-trash.png) | ![设置](assets/screenshot-settings.png) |
-
-| 夜间模式 | 手机端 |
-| --- | --- |
-| ![夜间模式](assets/screenshot-panel-dark.png) | ![手机端](assets/screenshot-mobile-panel.png) |
+| 桌面端 | 平板端 | 手机端 |
+| --- | --- | --- |
+| ![桌面端 1](assets/screenshot-desktop-1.jpg) | ![平板端 1](assets/screenshot-tablet-1.jpg) | ![手机端 1](assets/screenshot-mobile-1.jpg) |
+| ![桌面端 2](assets/screenshot-desktop-2.jpg) | ![平板端 2](assets/screenshot-tablet-2.jpg) | ![手机端 2](assets/screenshot-mobile-2.jpg) |
+| ![桌面端 3](assets/screenshot-desktop-3.jpg) | ![平板端 3](assets/screenshot-tablet-3.jpg) | ![手机端 3](assets/screenshot-mobile-3.jpg) |
 
 ## 功能特性
 

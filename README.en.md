@@ -30,17 +30,11 @@
 ## Screenshots
 
 > Screenshots use fictional demo data (domains, device names, keys and logs are examples).
-| Devices | Add by QR code |
-| --- | --- |
-| ![Devices](assets/screenshot-panel.png) | ![Add by QR code](assets/screenshot-qr.png) |
-
-| Recycle bin | Settings |
-| --- | --- |
-| ![Recycle bin](assets/screenshot-trash.png) | ![Settings](assets/screenshot-settings.png) |
-
-| Dark theme | Mobile |
-| --- | --- |
-| ![Dark theme](assets/screenshot-panel-dark.png) | ![Mobile](assets/screenshot-mobile-panel.png) |
+| Desktop | Tablet | Mobile |
+| --- | --- | --- |
+| ![Desktop 1](assets/screenshot-desktop-1.jpg) | ![Tablet 1](assets/screenshot-tablet-1.jpg) | ![Mobile 1](assets/screenshot-mobile-1.jpg) |
+| ![Desktop 2](assets/screenshot-desktop-2.jpg) | ![Tablet 2](assets/screenshot-tablet-2.jpg) | ![Mobile 2](assets/screenshot-mobile-2.jpg) |
+| ![Desktop 3](assets/screenshot-desktop-3.jpg) | ![Tablet 3](assets/screenshot-tablet-3.jpg) | ![Mobile 3](assets/screenshot-mobile-3.jpg) |
 
 ## Features
 

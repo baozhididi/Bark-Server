@@ -30,17 +30,11 @@
 ## スクリーンショット
 
 > スクリーンショットは架空のデモデータを使用しています（ドメイン・デバイス名・キー・ログはすべて例です）。
-| デバイス | QR コードで追加 |
-| --- | --- |
-| ![デバイス](assets/screenshot-panel.png) | ![QR コードで追加](assets/screenshot-qr.png) |
-
-| ごみ箱 | 設定 |
-| --- | --- |
-| ![ごみ箱](assets/screenshot-trash.png) | ![設定](assets/screenshot-settings.png) |
-
-| ダークテーマ | モバイル |
-| --- | --- |
-| ![ダークテーマ](assets/screenshot-panel-dark.png) | ![モバイル](assets/screenshot-mobile-panel.png) |
+| デスクトップ | タブレット | モバイル |
+| --- | --- | --- |
+| ![デスクトップ 1](assets/screenshot-desktop-1.jpg) | ![タブレット 1](assets/screenshot-tablet-1.jpg) | ![モバイル 1](assets/screenshot-mobile-1.jpg) |
+| ![デスクトップ 2](assets/screenshot-desktop-2.jpg) | ![タブレット 2](assets/screenshot-tablet-2.jpg) | ![モバイル 2](assets/screenshot-mobile-2.jpg) |
+| ![デスクトップ 3](assets/screenshot-desktop-3.jpg) | ![タブレット 3](assets/screenshot-tablet-3.jpg) | ![モバイル 3](assets/screenshot-mobile-3.jpg) |
 
 ## 機能
 

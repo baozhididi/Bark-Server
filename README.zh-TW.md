@@ -30,17 +30,11 @@
 ## 介面預覽
 
 > 介面預覽使用虛構的示範資料（網域、裝置名稱、金鑰與日誌均為範例）。
-| 裝置面板 | 掃碼新增 |
-| --- | --- |
-| ![裝置面板](assets/screenshot-panel.png) | ![掃碼新增](assets/screenshot-qr.png) |
-
-| 資源回收筒 | 設定 |
-| --- | --- |
-| ![資源回收筒](assets/screenshot-trash.png) | ![設定](assets/screenshot-settings.png) |
-
-| 夜間模式 | 手機端 |
-| --- | --- |
-| ![夜間模式](assets/screenshot-panel-dark.png) | ![手機端](assets/screenshot-mobile-panel.png) |
+| 桌面端 | 平板端 | 手機端 |
+| --- | --- | --- |
+| ![桌面端 1](assets/screenshot-desktop-1.jpg) | ![平板端 1](assets/screenshot-tablet-1.jpg) | ![手機端 1](assets/screenshot-mobile-1.jpg) |
+| ![桌面端 2](assets/screenshot-desktop-2.jpg) | ![平板端 2](assets/screenshot-tablet-2.jpg) | ![手機端 2](assets/screenshot-mobile-2.jpg) |
+| ![桌面端 3](assets/screenshot-desktop-3.jpg) | ![平板端 3](assets/screenshot-tablet-3.jpg) | ![手機端 3](assets/screenshot-mobile-3.jpg) |
 
 ## 功能特色
 
